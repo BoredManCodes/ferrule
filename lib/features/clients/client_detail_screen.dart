@@ -83,16 +83,16 @@ class ClientDetailScreen extends ConsumerWidget {
     final name = ref.read(clientProvider(id)).value?.name ?? 'this client';
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Archive client?'),
         content: Text(
             'Archive "$name"? They\'ll be hidden from default lists but data is preserved.'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Cancel')),
           FilledButton.tonal(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Archive'),
           ),
         ],
@@ -114,15 +114,15 @@ class ClientDetailScreen extends ConsumerWidget {
     final name = ref.read(clientProvider(id)).value?.name ?? 'this client';
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Unarchive client?'),
         content: Text('Restore "$name" to the default client list?'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Cancel')),
           FilledButton.tonal(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Unarchive'),
           ),
         ],
