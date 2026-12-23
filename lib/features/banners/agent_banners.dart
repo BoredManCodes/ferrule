@@ -143,8 +143,13 @@ ClientBannerState parseClientBannerState(String html) {
 List<BannerListItem> parseAdminBannerList(String html) {
   final doc = html_parser.parse(html);
   final out = <BannerListItem>[];
-  for (final row in doc.querySelectorAll('tr[data-agent-banner-row]')) {
-    final id = int.tryParse(row.attributes['data-agent-banner-row'] ?? '');
+  for (final row in doc.querySelectorAll(
+      'tr[data-agent-banner-row], tr[data-announcement-row]')) {
+    // Announcements (ITFlow 26.12) has a "Shown to" column before "For".
+    final newer = row.attributes['data-announcement-row'];
+    final shift = newer == null ? 0 : 1;
+    final id =
+        int.tryParse(newer ?? row.attributes['data-agent-banner-row'] ?? '');
     if (id == null) continue;
     final link = row.querySelector('a[data-modal-url*="agent_banner_edit.php"]');
     final dot = row.querySelector('.itflow-announcement-dot');
@@ -152,7 +157,8 @@ List<BannerListItem> parseAdminBannerList(String html) {
     String cellText(int i) => i < cells.length
         ? cells[i].text.replaceAll(RegExp(r'\s+'), ' ').trim()
         : '';
-    final from = cellText(2), until = cellText(3);
+    final forWho = cellText(1 + shift);
+    final from = cellText(2 + shift), until = cellText(3 + shift);
     out.add(BannerListItem(
       id: id,
       title: link?.text.trim() ?? 'Banner #$id',
@@ -160,7 +166,7 @@ List<BannerListItem> parseAdminBannerList(String html) {
           .firstMatch(dot?.attributes['class'] ?? '')
           ?.group(1)),
       status: row.querySelector('.badge.rounded-pill')?.text.trim(),
-      forWho: cellText(1).isEmpty ? null : cellText(1),
+      forWho: forWho.isEmpty ? null : forWho,
       when: [from, until].where((s) => s.isNotEmpty).join(' → '),
     ));
   }
@@ -257,10 +263,15 @@ class AgentBannerRepository {
       await web.fetchAgentHtml('agent/client_overview.php',
           query: {'client_id': clientId}));
 
-  /// Admin > Agent Banners. Null when this account isn't an admin.
+  /// Admin > Announcements, only those agents see. Agent Banners before
+  /// ITFlow 26.12. Null when this account isn't an admin.
   Future<List<BannerListItem>?> adminList({bool archived = false}) async {
-    final html = await web.fetchAgentHtml('admin/agent_banners.php',
-        query: archived ? {'show': 'archived'} : null);
+    var html = await web.fetchAgentHtml('admin/announcements.php',
+        query: {'shown': 'agents', if (archived) 'show': 'archived'});
+    if (!html.contains('agent_banner')) {
+      html = await web.fetchAgentHtml('admin/agent_banners.php',
+          query: archived ? {'show': 'archived'} : null);
+    }
     if (html.contains('does not have admin access') ||
         !html.contains('agent_banner')) {
       return null;

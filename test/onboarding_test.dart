@@ -37,6 +37,22 @@ void main() {
     expect(back?.apiKey, 'k');
   });
 
+  test('setup code carries a trusted certificate, and ignores a bad one', () {
+    SetupCode? back(String? fingerprint) => SetupCode.tryParse(SetupCode(
+          instanceUrl: 'https://itflow.lan',
+          apiKey: 'k',
+          decryptPassword: 'p',
+          expiresAt: DateTime(2027, 1, 2),
+          agentName: 'Sam',
+          certFingerprint: fingerprint,
+        ).encode());
+    expect(back('ab' * 32)?.certFingerprint, 'ab' * 32);
+    for (final bad in [null, 'nope']) {
+      expect(back(bad)?.apiKey, 'k');
+      expect(back(bad)?.certFingerprint, isNull);
+    }
+  });
+
   test('other QR codes are not setup codes', () {
     expect(SetupCode.tryParse('000037_customer_0126'), isNull);
     expect(SetupCode.tryParse('ferrule-setup:not-base64!!'), isNull);

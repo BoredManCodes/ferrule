@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/api/itflow_web_client.dart';
 import 'core/api/providers.dart';
+import 'core/api/server_trust.dart';
 import 'core/auth/api_key_provisioning.dart';
+import 'core/auth/certificate_dialog.dart';
 import 'core/auth/mfa_bridge.dart';
 import 'core/auth/mfa_prompt_dialog.dart';
 import 'core/router.dart';
@@ -29,6 +31,12 @@ class _FerruleAppState extends ConsumerState<FerruleApp> {
           ref.read(routerProvider).routerDelegate.navigatorKey.currentContext;
       if (ctx == null || !ctx.mounted) return null;
       return showMfaPromptDialog(ctx, email: email, error: error);
+    };
+    ServerTrust.prompt = (cert) async {
+      final ctx =
+          ref.read(routerProvider).routerDelegate.navigatorKey.currentContext;
+      if (ctx == null || !ctx.mounted) return false;
+      return showCertificateDialog(ctx, cert);
     };
     // After login, opportunistically scrape the ITFlow instance's accent color
     // so the app re-skins to match. Only when the user has chosen "auto".

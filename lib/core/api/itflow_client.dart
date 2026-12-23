@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import 'api_response.dart';
+import 'server_trust.dart';
 
 class ItflowClient {
   final Dio _dio;
@@ -20,7 +21,7 @@ class ItflowClient {
     required this.apiKey,
     this.decryptPassword,
     Dio? dio,
-  }) : _dio = dio ?? Dio() {
+  }) : _dio = dio ?? ServerTrust.dio() {
     _dio.options
       ..connectTimeout = const Duration(seconds: 15)
       ..receiveTimeout = const Duration(seconds: 30)

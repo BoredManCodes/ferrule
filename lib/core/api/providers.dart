@@ -4,6 +4,7 @@ import '../auth/mfa_bridge.dart';
 import '../storage/secure_store.dart';
 import 'itflow_client.dart';
 import 'itflow_web_client.dart';
+import 'server_trust.dart';
 
 final secureStoreProvider = Provider<SecureStore>((ref) => SecureStore());
 
@@ -24,6 +25,7 @@ class CredentialsController extends AsyncNotifier<Credentials?> {
     final store = ref.read(secureStoreProvider);
     await store.clear();
     await MfaBridge.clearAll();
+    await ServerTrust.clearAll();
     state = const AsyncValue.data(null);
   }
 

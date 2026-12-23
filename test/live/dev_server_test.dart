@@ -526,7 +526,9 @@ void main() {
       st = await repo.forClient(clientId);
       expect(st.showing.map((b) => b.id), isNot(contains(shown.id)));
 
-      // Changing it brings it back for everyone who hid it.
+      // Changing it brings it back for everyone who hid it. ITFlow compares
+      // the two times to the second, so they can't share one.
+      await Future.delayed(const Duration(milliseconds: 1100));
       final edit = await repo.loadForm(id: shown.id, clientId: clientId);
       expect(edit.title, 'Credit hold $stamp');
       expect(edit.tone, 'warning');

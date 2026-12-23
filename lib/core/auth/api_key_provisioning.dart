@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../api/itflow_web_client.dart';
+import '../api/server_trust.dart';
 import '../storage/secure_store.dart';
 
 /// How long an app-created API key lives before it's rotated.
@@ -162,6 +163,10 @@ class SetupCode {
   final String agentName;
   final int? apiKeyId;
 
+  /// The server certificate the admin trusts, when it isn't one devices
+  /// verify on their own (see [ServerTrust]).
+  final String? certFingerprint;
+
   const SetupCode({
     required this.instanceUrl,
     required this.apiKey,
@@ -169,6 +174,7 @@ class SetupCode {
     required this.expiresAt,
     required this.agentName,
     this.apiKeyId,
+    this.certFingerprint,
   });
 
   /// A message to send the technician, with the code in it.
@@ -188,6 +194,7 @@ class SetupCode {
       'e': expiresAt.toIso8601String().substring(0, 10),
       'n': agentName,
       if (apiKeyId != null) 'i': apiKeyId,
+      if (certFingerprint != null) 'c': certFingerprint,
     });
     return '$_prefix${base64Url.encode(utf8.encode(json))}';
   }
@@ -214,6 +221,9 @@ class SetupCode {
         expiresAt: exp,
         agentName: '${m['n'] ?? ''}',
         apiKeyId: m['i'] is int ? m['i'] as int : null,
+        certFingerprint: RegExp(r'^[0-9a-f]{64}$').hasMatch('${m['c']}')
+            ? m['c'] as String
+            : null,
       );
     } catch (_) {
       return null;
@@ -258,5 +268,6 @@ Future<SetupCode> createSetupCode(Credentials creds,
     expiresAt: created.expiresAt,
     agentName: agentName,
     apiKeyId: created.id,
+    certFingerprint: await ServerTrust.fingerprintFor(creds.instanceUrl),
   );
 }

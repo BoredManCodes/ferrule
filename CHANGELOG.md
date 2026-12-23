@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.7 - 2026-12-24
+
+- Connect to a server with a self-signed or private certificate. Ferrule shows its fingerprint and only connects if you trust it. It asks again if the certificate changes.
+- Addresses typed without https:// now try https first, and ask before using http.
+- Setup codes carry the trusted certificate.
+- Works with ITFlow 26.12: custom reply statuses, the conversation and the banner list load again.
+- Fixed Cancel and confirm when deleting an asset or banner, or archiving a client.
+
 ## 1.2.0 - 2026-11-18
 
 - New sign-in screen that asks which kind of account you have and explains each way in: ITFlow admins sign in with email and password, technicians use a setup code, and anyone can still paste an API key.

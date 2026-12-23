@@ -33,6 +33,74 @@ void main() {
     expect(st.clientBanners[1].status, 'Scheduled');
   });
 
+  test('reply statuses from the Send menu (26.12)', () {
+    String page(int current, String name, int stays) => '''
+<input type="hidden" name="status" id="ticket_reply_status" value="" data-stays="$stays">
+<div data-send-status-menu>
+<button data-send-status="3" data-send-status-name="On Hold"><span>On Hold</span></button>
+<button data-send-status="7" data-send-status-name="Waiting on parts"><span>x</span></button></div>
+<span data-ticket-status-for="9" data-status-id="$current"> <button>$name</button> </span>''';
+    expect(ItflowWebClient.parseReplyStatuses(page(6, 'With vendor', 6)), [
+      (id: 6, name: 'With vendor', selected: true),
+      (id: 3, name: 'On Hold', selected: false),
+      (id: 7, name: 'Waiting on parts', selected: false),
+    ]);
+    // A New ticket's reply makes it Open.
+    expect(ItflowWebClient.parseReplyStatuses(page(1, 'New', 2)).first,
+        (id: 2, name: 'Open', selected: true));
+  });
+
+  test('reply statuses from the older dropdown', () {
+    expect(
+        ItflowWebClient.parseReplyStatuses(
+            '<select id="ticket_reply_status"><option value="2" selected>Open</option><option value="4">Resolved</option></select>'),
+        [
+          (id: 2, name: 'Open', selected: true),
+          (id: 4, name: 'Resolved', selected: false),
+        ]);
+  });
+
+  test('conversation markup (26.12)', () {
+    String reply(int id, String tone, String group, String meta) => '''
+<article class="ticket-msg ticket-reply ticket-msg-$tone" id="reply-$id" data-reply-group="$group">
+<div class="ticket-msg-head"><span class="ticket-msg-name">Sam Tech</span>
+<span class="ticket-msg-when" title="Written Dec 20, 2026 9:00 AM - edited Dec 21, 2026 1:00 PM"><span data-time-ago="1">2 days ago</span> <em>(edited)</em></span></div>
+$meta<div class="ticket-msg-body prettyContent"><p>Body $id</p></div></article>''';
+    final r = ItflowWebClient.parseReplies(
+        '<article class="ticket-msg ticket-msg-request" data-reply-group="request"></article>'
+        '${reply(12, 'internal', 'internal', '<div class="ticket-msg-meta"><span title="Time worked"><i></i>1h 5m</span></div>')}'
+        '${reply(11, 'client', 'public', '')}${reply(10, 'email', 'public', '')}');
+    expect(r.map((x) => x.id), [12, 11, 10]);
+    expect(r.map((x) => x.type),
+        [ReplyType.internal, ReplyType.client, ReplyType.public]);
+    expect(r.first.authorName, 'Sam Tech');
+    expect(r.first.timeWorked, '1h 5m');
+    expect(r.first.createdAgo, '2 days ago');
+    expect(r.first.createdAtRaw, 'Dec 20, 2026 9:00 AM');
+    expect(r.first.bodyHtml, contains('Body 12'));
+    expect(r[1].timeWorked, isNull);
+  });
+
+  test('admin banner list, old and new columns', () {
+    String row(String attr, String extra) => '''
+<table><tr $attr="8"><td><span class="itflow-announcement-dot is-danger"></span>
+<a data-modal-url="/agent/modals/agent_banner/agent_banner_edit.php?id=8">Closed</a>
+<span class="badge rounded-pill text-bg-success">Showing</span></td>$extra
+<td>Every client</td><td>Dec 1</td><td>Until archived</td><td></td></tr></table>''';
+    for (final html in [
+      row('data-agent-banner-row', ''),
+      row('data-announcement-row', '<td>Agents</td>'),
+    ]) {
+      final b = parseAdminBannerList(html).single;
+      expect(b.id, 8);
+      expect(b.title, 'Closed');
+      expect(b.tone, BannerTone.danger);
+      expect(b.status, 'Showing');
+      expect(b.forWho, 'Every client');
+      expect(b.when, 'Dec 1 → Until archived');
+    }
+  });
+
   test('no banners on an older server', () {
     final st = parseClientBannerState('<html><body>nothing</body></html>');
     expect(st.canEdit, isFalse);

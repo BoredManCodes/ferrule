@@ -13,6 +13,7 @@ import '../../features/trips/trip.dart';
 import '../../features/trips/trip_form_data.dart';
 import '../auth/mfa_bridge.dart';
 import 'api_response.dart';
+import 'server_trust.dart';
 
 /// Drives the ITFlow web UI directly (login + agent/post.php).
 /// Used for features the v1 API does not expose, e.g. logging time on a ticket reply.
@@ -31,7 +32,7 @@ class ItflowWebClient {
     required this.email,
     required this.password,
     Dio? dio,
-  }) : _dio = dio ?? Dio() {
+  }) : _dio = dio ?? ServerTrust.dio() {
     _dio.options
       ..connectTimeout = const Duration(seconds: 15)
       ..receiveTimeout = const Duration(seconds: 30)
@@ -393,19 +394,62 @@ class ItflowWebClient {
   /// Scrapes the ticket page for the replies/comments thread.
   /// Replies are returned newest-first (matching the web UI's ORDER BY DESC).
   Future<List<TicketReply>> fetchTicketReplies(int ticketId) async =>
-      _parseReplies(await _getTicketPage(ticketId));
+      parseReplies(await _getTicketPage(ticketId));
 
   /// Ticket statuses an agent can pick when replying, read from the reply
   /// form on the ticket page (they're configurable per instance, so they
   /// can't be hardcoded). `selected` is the ticket's current status.
   Future<List<({int id, String name, bool selected})>> fetchReplyStatuses(
     int ticketId,
-  ) async {
-    final doc = html_parser.parse(await _getTicketPage(ticketId));
+  ) async => parseReplyStatuses(await _getTicketPage(ticketId));
+
+  static List<({int id, String name, bool selected})> parseReplyStatuses(
+    String html,
+  ) {
+    final doc = html_parser.parse(html);
+    final out = <({int id, String name, bool selected})>[];
+
+    // ITFlow 26.12: the statuses sit in a menu on the Send button. The one
+    // Send alone leaves the ticket on isn't in the menu; its id is in
+    // data-stays and its name in the Details panel. A New ticket moves to
+    // Open, which the panel doesn't name.
+    final menu = doc.querySelectorAll('[data-send-status]');
+    if (menu.isNotEmpty) {
+      final stays = int.tryParse(
+        doc.querySelector('#ticket_reply_status')?.attributes['data-stays'] ??
+            '',
+      );
+      if (stays != null && stays > 0) {
+        final name = doc
+            .querySelector(
+              '[data-ticket-status-for][data-status-id="$stays"]',
+            )
+            ?.text
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
+        out.add((
+          id: stays,
+          name: (name != null && name.isNotEmpty)
+              ? name
+              : (stays == 2 ? 'Open' : 'Keep current'),
+          selected: true,
+        ));
+      }
+      for (final b in menu) {
+        final id = int.tryParse(b.attributes['data-send-status'] ?? '');
+        if (id == null || id == 0 || id == stays) continue;
+        out.add((
+          id: id,
+          name: (b.attributes['data-send-status-name'] ?? b.text).trim(),
+          selected: false,
+        ));
+      }
+      return out;
+    }
+
     final sel =
         doc.querySelector('select#ticket_reply_status') ??
         doc.querySelector('form select[name="status"]');
-    final out = <({int id, String name, bool selected})>[];
     if (sel == null) return out;
     for (final opt in sel.querySelectorAll('option')) {
       final id = int.tryParse(opt.attributes['value'] ?? '');
@@ -444,14 +488,16 @@ class ItflowWebClient {
     return body;
   }
 
-  List<TicketReply> _parseReplies(String body) {
+  static List<TicketReply> parseReplies(String body) {
     if (body.isEmpty) return const [];
     final doc = html_parser.parse(body);
     // AdminLTE 3 builds: `card border-left border-<type>`; AdminLTE 4
     // builds: `card ticket-reply border-start border-<type>` plus a
-    // data-reply-group attribute.
+    // data-reply-group attribute. ITFlow 26.12: `article ticket-reply
+    // ticket-msg-<tone>`, where a client's reply is in the public group too.
     final cards = doc.querySelectorAll(
-      'div.card.border-left, div.card.ticket-reply, div.card[data-reply-group]',
+      'div.card.border-left, div.card.ticket-reply, '
+      'div.card[data-reply-group], article.ticket-reply',
     );
     final out = <TicketReply>[];
     var pseudoId = 0;
@@ -461,7 +507,9 @@ class ItflowWebClient {
       ReplyType type;
       if (group == 'internal' || classes.contains('border-dark')) {
         type = ReplyType.internal;
-      } else if (group == 'client' || classes.contains('border-warning')) {
+      } else if (group == 'client' ||
+          classes.contains('border-warning') ||
+          classes.contains('ticket-msg-client')) {
         type = ReplyType.client;
       } else if (group == 'public' || classes.contains('border-info')) {
         type = ReplyType.public;
@@ -472,7 +520,9 @@ class ItflowWebClient {
 
       final header = card.querySelector('.card-header') ?? card;
       final authorEl =
-          card.querySelector('h3.card-title') ?? header.querySelector('strong');
+          card.querySelector('.ticket-msg-name') ??
+          card.querySelector('h3.card-title') ??
+          header.querySelector('strong');
       final authorName = authorEl?.text.trim() ?? '';
       if (authorName.isEmpty) continue;
 
@@ -506,7 +556,19 @@ class ItflowWebClient {
       // AdminLTE 4: <div class="small text-muted" title="Created: …">
       //   12 seconds ago · <i class="fa-clock"></i> 1m </div>
       final created = header.querySelector('[title^="Created"]');
-      if (created != null) {
+      final written = card.querySelector('.ticket-msg-when');
+      if (written != null) {
+        createdAtRaw = (written.attributes['title'] ?? '')
+            .replaceFirst(RegExp(r'^Written\s*'), '')
+            .split(' - edited ')
+            .first
+            .trim();
+        createdAgo = written.querySelector('[data-time-ago]')?.text.trim();
+        final worked = card.querySelector(
+          '.ticket-msg-meta [title="Time worked"]',
+        );
+        timeWorked = timeRe.firstMatch(worked?.text ?? '')?.group(1)?.trim();
+      } else if (created != null) {
         createdAtRaw = created.attributes['title']!.replaceFirst(
           RegExp(r'^Created:\s*'),
           '',
@@ -543,7 +605,9 @@ class ItflowWebClient {
       }
 
       // Body
-      final bodyEl = card.querySelector('div.card-body');
+      final bodyEl =
+          card.querySelector('.ticket-msg-body') ??
+          card.querySelector('div.card-body');
       final bodyHtml = bodyEl?.innerHtml ?? '';
 
       out.add(

@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +11,10 @@ import '../../core/api/api_response.dart';
 import '../../core/api/itflow_client.dart';
 import '../../core/api/itflow_web_client.dart';
 import '../../core/api/providers.dart';
+import '../../core/api/server_address.dart';
+import '../../core/api/server_trust.dart';
 import '../../core/auth/api_key_provisioning.dart';
+import '../../core/auth/certificate_dialog.dart';
 import '../../core/storage/secure_store.dart';
 
 /// How this device gets its API key.
@@ -120,17 +124,22 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     });
     final email = _emailController.text.trim();
     final password = _passwordController.text;
+    ServerTrust.askAgain();
     try {
       Credentials creds;
       switch (_mode!) {
         case _Mode.admin:
+          final url = await _serverAddress();
+          if (url == null) return;
           setState(() => _busyStatus = 'Signing in…');
           creds = await provisionCredentials(
-            instanceUrl: _normalizeUrl(_urlController.text.trim()),
+            instanceUrl: url,
             email: email,
             password: password,
           );
         case _Mode.code:
+          final cert = _code!.certFingerprint;
+          if (cert != null) await ServerTrust.trust(_code!.instanceUrl, cert);
           creds = _code!.toCredentials(webEmail: email, webPassword: password);
           if (creds.hasWebCreds) {
             setState(() => _busyStatus = 'Checking your login…');
@@ -141,9 +150,11 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 .login();
           }
         case _Mode.key:
+          final url = await _serverAddress();
+          if (url == null) return;
           final pw = _decryptPwController.text.trim();
           creds = Credentials(
-            instanceUrl: _normalizeUrl(_urlController.text.trim()),
+            instanceUrl: url,
             apiKey: _apiKeyController.text.trim(),
             decryptPassword: pw.isEmpty ? null : pw,
             webEmail: email.isEmpty ? null : email,
@@ -165,7 +176,11 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       }
       await ref.read(credentialsProvider.notifier).save(creds);
     } catch (e) {
-      final msg = e is ApiException ? e.message : e.toString();
+      final msg = switch (e) {
+        ApiException() => e.message,
+        DioException(error: final UntrustedCertificate cert) => cert.message,
+        _ => e.toString(),
+      };
       setState(() {
         _error = msg;
         _notAdmin = _mode == _Mode.admin && msg.contains('isn\'t an admin');
@@ -180,17 +195,21 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     }
   }
 
-  String _normalizeUrl(String raw) {
-    var u = raw;
-    if (!u.startsWith('http://') && !u.startsWith('https://')) {
-      // Default to http for IP/port addresses (e.g. Tailscale, LAN), https otherwise.
-      final isIpOrPort =
-          RegExp(r'^(\d{1,3}\.){3}\d{1,3}(:\d+)?(/|$)').hasMatch(u) ||
-              u.contains(':');
-      u = '${isIpOrPort ? 'http' : 'https'}://$u';
+  /// The address to connect to, or null (with [_error] set) when the server
+  /// only answers over http and that was turned down.
+  Future<String?> _serverAddress() async {
+    setState(() => _busyStatus = 'Finding your server…');
+    final typed = _urlController.text.trim();
+    final url = await resolveServerAddress(
+      typed,
+      confirmHttp: (server) async =>
+          mounted && await showHttpWarningDialog(context, server),
+    );
+    if (url == null && mounted) {
+      setState(() => _error =
+          'Not connected, and nothing was sent. $typed didn\'t answer over https.');
     }
-    if (u.endsWith('/')) u = u.substring(0, u.length - 1);
-    return u;
+    return url;
   }
 
   @override
