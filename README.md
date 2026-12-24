@@ -4,7 +4,7 @@
 
 *a thin metal cap for your ITFlow backend*
 
-[![Play Store · closed testing](https://img.shields.io/badge/Play%20Store-closed%20testing-3ddc84?logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=au.com.bordertechsolutions.ferrule)
+[![Google Play](https://img.shields.io/badge/Google%20Play-available-3ddc84?logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=com.bordertechsolutions.ferrule)
 [![Flutter](https://img.shields.io/badge/Flutter-stable-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Riverpod](https://img.shields.io/badge/Riverpod-3.x-0553B1)](https://riverpod.dev)
 [![Dart](https://img.shields.io/badge/Dart-3-0175C2?logo=dart&logoColor=white)](https://dart.dev)
@@ -102,13 +102,11 @@ API additions live in [BoredManCodes/itflow](https://github.com/BoredManCodes/it
 
 All additions follow the existing `validate_api_key.php` + `LIKE '$client_id'` scoping pattern and are designed to be upstreamable.
 
-## `$ ferrule --beta`
+## `$ ferrule --get`
 
-Ferrule is in closed testing on Google Play. Anyone can join:
+Ferrule is on [Google Play](https://play.google.com/store/apps/details?id=com.bordertechsolutions.ferrule).
 
-1. Join the [ferrule-beta Google Group](https://groups.google.com/g/ferrule-beta). Nothing gets emailed to it; membership is just the access list.
-2. Opt in at [play.google.com/apps/testing/au.com.bordertechsolutions.ferrule](https://play.google.com/apps/testing/au.com.bordertechsolutions.ferrule) with the same Google account.
-3. Install Ferrule from the Play Store. It can take a few minutes after opting in before the listing shows up.
+Used the closed test? That was a separate app and it can't update to this one. Install the new one, sign in, then uninstall the old one.
 
 Rather sideload? Grab the APK from [Releases](https://github.com/BoredManCodes/ferrule/releases).
 
@@ -130,7 +128,7 @@ flutter run --dart-define-from-file=secrets.json
 Release builds:
 
 ```pwsh
-flutter build appbundle --dart-define-from-file=secrets.json   # Play / closed testing
+flutter build appbundle --dart-define-from-file=secrets.json   # Play
 flutter build apk       --dart-define-from-file=secrets.json   # sideload
 flutter build windows   --dart-define-from-file=secrets.json   # desktop
 ```
