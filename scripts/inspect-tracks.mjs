@@ -12,7 +12,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const SCOPES = ['https://www.googleapis.com/auth/androidpublisher'];
 const TOKEN_PATH = resolve(__dirname, '.oauth-token.json');
 
-const packageName = process.argv[2] || 'au.com.bordertechsolutions.ferrule';
+const packageName = process.argv[2] || 'com.bordertechsolutions.ferrule';
 const tracks = ['internal', 'alpha', 'beta', 'production'];
 
 function getOAuthClient(clientPath) {

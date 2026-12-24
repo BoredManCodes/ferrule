@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.8 - 2026-12-24
+
+- Ferrule has moved to a new app on Google Play. It installs next to the old one and can't update it, so sign in on the new app, then uninstall the old one.
+- Fixed trips being lost when you stop them. The trip form now opens so you can check and save it.
+
 ## 1.2.7 - 2026-12-24
 
 - Connect to a server with a self-signed or private certificate. Ferrule shows its fingerprint and only connects if you trust it. It asks again if the certificate changes.

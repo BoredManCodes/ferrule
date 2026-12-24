@@ -1,4 +1,4 @@
-package au.com.bordertechsolutions.ferrule
+package com.bordertechsolutions.ferrule
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

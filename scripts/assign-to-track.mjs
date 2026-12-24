@@ -7,7 +7,7 @@
 // Usage:
 //   node assign-to-track.mjs --version-code 9 --track alpha --name 1.1.0 \
 //                            --notes <path> [--status draft] [--language en-AU]
-//                            [--package au.com.bordertechsolutions.ferrule]
+//                            [--package com.bordertechsolutions.ferrule]
 //
 // Auth (chosen automatically), same as play-upload.mjs:
 //   - PLAY_OAUTH_CLIENT (path to OAuth desktop-app client JSON)        -- Plan B
@@ -79,7 +79,7 @@ function getAuth(args) {
 const args = parseArgs(process.argv.slice(2));
 const versionCode = String(args['version-code'] || '');
 const track = String(args.track || 'alpha');
-const packageName = String(args.package || 'au.com.bordertechsolutions.ferrule');
+const packageName = String(args.package || 'com.bordertechsolutions.ferrule');
 const releaseStatus = String(args.status || 'draft');
 const language = String(args.language || 'en-AU');
 const releaseName = args.name ? String(args.name) : versionCode;

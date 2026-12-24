@@ -24,6 +24,7 @@ class _ActiveTripScreenState extends ConsumerState<ActiveTripScreen> {
       // Manual mode: no GPS to capture — straight to the review form. The user
       // fills in source / destination / miles by hand. We clear the active
       // trip first so the user can't "stop" twice.
+      setState(() => _stopping = true);
       await ref.read(activeTripProvider.notifier).stopAndClear();
       if (!mounted) return;
       context.pushReplacement('/trips/new');
@@ -116,9 +117,10 @@ class _ActiveTripScreenState extends ConsumerState<ActiveTripScreen> {
         error: (e, _) => Center(child: Text('$e')),
         data: (trip) {
           if (trip == null) {
-            // Trip was cleared elsewhere — bounce back to /trips.
+            // Trip was cleared elsewhere, so go back to /trips. Not while
+            // stopping: that would cover the review form and lose the trip.
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) context.go('/trips');
+              if (mounted && !_stopping) context.go('/trips');
             });
             return const SizedBox.shrink();
           }
