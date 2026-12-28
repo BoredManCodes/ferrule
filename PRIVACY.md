@@ -1,6 +1,6 @@
 # Privacy Policy — Ferrule
 
-_Last updated: 2026-11-18_
+_Last updated: 2026-12-29_
 
 Ferrule is an unofficial client for [ITFlow](https://itflow.org). It runs entirely on your own device and talks to the ITFlow instance you point it at. There is no Ferrule server, no Ferrule account, and no central database operated by the developer.
 
@@ -23,6 +23,7 @@ Removing the app, or tapping **Sign out** in Settings, deletes all of the above 
 - **To your ITFlow instance, as a logged-in session** — when you submit time from the Labour Timer, the app signs in as you using the stored agent credentials, fetches a CSRF token, and posts the time entry. This emulates what your browser would do on the ITFlow website.
 - **To Google Maps Platform (maps.googleapis.com)** — only when you actively use GPS trip tracking. When you start a GPS trip and again when you stop it, the app sends your current latitude/longitude to Google's Geocoding API to turn coordinates into a human-readable address, and (on stop) sends the start and end coordinates to Google's Distance Matrix API to calculate driving distance. These requests are made on your behalf using a Google Maps API key embedded in the app. Manual-mode trips do not contact Google. The app does not stream a continuous location feed; only the two points captured at start and stop are sent.
 - **To Stripe** — only if you tap the optional "Support development" button, which opens Stripe's hosted donation page in your browser. Ferrule itself does not see any payment information.
+- **To Google Play** — on Android, the app asks the Google Play app on your phone if a newer version of Ferrule is available, when it opens and at most once an hour after that. Google Play does the check and the update. Ferrule sends no ITFlow data or credentials with it.
 - **To Sentry (sentry.io)** — only if you opt in to **Send crash reports** in Settings. Reports include stack traces, OS version, and app version. The Sentry SDK is configured with `sendDefaultPii = false`, meaning the SDK will not attach IP addresses, usernames, or other personal identifiers it would otherwise capture by default. Ferrule does not deliberately add personal information, ITFlow data, API keys, or credentials to crash reports. Crash reporting is **off by default** and can be toggled at any time in Settings → Privacy.
 
 That is the complete list. Ferrule does not contact any other servers, does not include analytics or advertising SDKs, and does not phone home for licensing, telemetry, or "is the user still active" pings.

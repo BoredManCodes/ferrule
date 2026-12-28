@@ -16,6 +16,7 @@ import '../trips/trip_actions.dart';
 import '../banners/agent_banners.dart';
 import '../../core/auth/api_key_provisioning.dart';
 import '../onboarding/tips.dart';
+import '../update/update_pill.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -36,6 +37,7 @@ class DashboardScreen extends ConsumerWidget {
           child: Text(settings?.effectiveTitle ?? 'ITFlow'),
         ),
         actions: [
+          const UpdatePill(),
           const _TripQuickAction(),
           IconButton(
             icon: const Icon(Icons.settings_outlined),

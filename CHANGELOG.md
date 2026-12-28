@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.11 - 2026-12-29
+
+- Home shows an Update button when Google Play has a newer version of Ferrule, with a one-time popup for each new version.
+
 ## 1.2.10 - 2026-12-29
 
 - Fixed Sign out failing if Settings closed while the dialog was open.
