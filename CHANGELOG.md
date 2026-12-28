@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.9 - 2026-12-28
+
+- Fixed a crash when a ticket, reply or banner contains HTML with responsive (@media) styles.
+
 ## 1.2.8 - 2026-12-24
 
 - Ferrule has moved to a new app on Google Play. It installs next to the old one and can't update it, so sign in on the new app, then uninstall the old one.

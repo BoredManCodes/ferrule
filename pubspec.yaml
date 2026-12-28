@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.2.8+20
+version: 1.2.9+21
 
 environment:
   sdk: ^3.10.4
@@ -44,8 +44,13 @@ dependencies:
   mobile_scanner: ^7.2.0
   cookie_jar: ^4.0.9
   dio_cookie_manager: ^3.4.0
-  html: ^0.15.6
-  flutter_html: ^3.0.0
+  # flutter_html 3.0.0 does not compile with 0.15.7 or later
+  html: 0.15.6
+  # 3.0.0 plus a fix for the crash on @media rules in ticket HTML
+  flutter_html:
+    git:
+      url: https://github.com/BoredManCodes/flutter_html.git
+      ref: a85d5349f6def31b1a9df618bba33948b488fbac
   shared_preferences: ^2.5.5
   sentry_flutter: ^9.20.0
   file_picker: ^8.1.4
