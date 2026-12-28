@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.13 - 2026-12-29
+
+- Emails in tickets and replies now show with their full layout, like on the ITFlow website. Many came up blank before.
+- Long or wide emails have a Show full email button that opens them full screen.
+
 ## 1.2.12 - 2026-12-29
 
 - Tickets have a Files section. Add photos from the camera or gallery, or any file, and save or share what is there.

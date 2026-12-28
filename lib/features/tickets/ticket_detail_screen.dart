@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_html/flutter_html.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/util.dart';
 import '../../core/widgets.dart';
@@ -13,6 +11,7 @@ import '../files/ticket_files.dart';
 import '../timer/log_reply_sheet.dart';
 import '../timer/timer_state.dart';
 import 'reply_model.dart';
+import 'ticket_html.dart';
 import 'ticket_model.dart';
 import 'ticket_repository.dart';
 import '../banners/agent_banners.dart';
@@ -107,7 +106,7 @@ class TicketDetailScreen extends ConsumerWidget {
                 Text('Replies',
                     style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
-                _RepliesList(ticketId: ticket.id),
+                ..._replies(ref.watch(ticketRepliesProvider(id))),
                 const SizedBox(height: 80),
               ],
             ),
@@ -461,36 +460,9 @@ class _SubjectDetailsCard extends StatelessWidget {
             ),
           ),
           if (hasDetails)
-            Padding(
+            TicketHtml(
+              html: ticket.details!,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              child: Html(
-                data: ticket.details!,
-                extensions: [ticketPictures()],
-                style: {
-                  'body': Style(
-                    margin: Margins.zero,
-                    padding: HtmlPaddings.zero,
-                    color: scheme.onSurface,
-                  ),
-                  'a': Style(
-                    color: scheme.primary,
-                    textDecoration: TextDecoration.underline,
-                  ),
-                  'p': Style(margin: Margins.only(bottom: 8)),
-                  'pre': Style(
-                    backgroundColor: scheme.surfaceContainerHighest,
-                    padding: HtmlPaddings.all(8),
-                    fontFamily: 'monospace',
-                  ),
-                  'code': Style(
-                    backgroundColor: scheme.surfaceContainerHighest,
-                    fontFamily: 'monospace',
-                  ),
-                },
-                onLinkTap: (url, _, __) {
-                  if (url != null) launchUrl(Uri.parse(url));
-                },
-              ),
             ),
         ],
       ),
@@ -568,47 +540,39 @@ class _Actions extends ConsumerWidget {
   }
 }
 
-class _RepliesList extends ConsumerWidget {
-  final int ticketId;
-  const _RepliesList({required this.ticketId});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final replies = ref.watch(ticketRepliesProvider(ticketId));
-    return replies.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(child: CircularProgressIndicator()),
-      ),
-      error: (e, _) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Text('Could not load replies: $e',
-              style: const TextStyle(fontSize: 12)),
+/// Separate list items, so replies off screen aren't built. An email in a reply
+/// needs its own web view.
+List<Widget> _replies(AsyncValue<List<TicketReply>> replies) => replies.when(
+      loading: () => const [
+        Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CircularProgressIndicator()),
         ),
-      ),
-      data: (list) {
-        if (list.isEmpty) {
-          return const Card(
+      ],
+      error: (e, _) => [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text('Could not load replies: $e',
+                style: const TextStyle(fontSize: 12)),
+          ),
+        ),
+      ],
+      data: (list) => [
+        if (list.isEmpty)
+          const Card(
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Center(child: Text('No replies yet')),
             ),
-          );
-        }
-        return Column(
-          children: [
-            for (final r in list)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _ReplyCard(reply: r),
-              ),
-          ],
-        );
-      },
+          ),
+        for (final r in list)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _ReplyCard(reply: r),
+          ),
+      ],
     );
-  }
-}
 
 class _ReplyCard extends StatelessWidget {
   final TicketReply reply;
@@ -732,27 +696,9 @@ class _ReplyCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Padding(
+                    TicketHtml(
+                      html: reply.bodyHtml,
                       padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                      child: Html(
-                        data: reply.bodyHtml,
-                        extensions: [ticketPictures()],
-                        style: {
-                          'body': Style(
-                            margin: Margins.zero,
-                            padding: HtmlPaddings.zero,
-                            color: scheme.onSurface,
-                          ),
-                          'p': Style(margin: Margins.only(bottom: 6)),
-                          'a': Style(
-                            color: scheme.primary,
-                            textDecoration: TextDecoration.underline,
-                          ),
-                        },
-                        onLinkTap: (url, _, __) {
-                          if (url != null) launchUrl(Uri.parse(url));
-                        },
-                      ),
                     ),
                   ],
                 ),
