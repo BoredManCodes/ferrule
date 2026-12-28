@@ -296,6 +296,10 @@ class SettingsScreen extends ConsumerWidget {
             title: Text('Sign out',
                 style: TextStyle(color: Theme.of(context).colorScheme.error)),
             onTap: () async {
+              // Settings can close while the dialog is open, and ref and
+              // context stop working then, so get these first.
+              final credentials = ref.read(credentialsProvider.notifier);
+              final router = GoRouter.of(context);
               // useRootNavigator: true keeps the dialog above the shell so it
               // isn't stranded when we navigate to /setup after logout.
               final confirm = await showDialog<bool>(
@@ -317,11 +321,10 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               );
               if (confirm != true) return;
-              await ref.read(credentialsProvider.notifier).logout();
-              if (!context.mounted) return;
+              await credentials.logout();
               // Bypass the refresh-listener redirect — go directly. This is
               // reliable regardless of where in the shell we were.
-              context.go('/setup');
+              router.go('/setup');
             },
           ),
         ],

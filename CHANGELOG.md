@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.10 - 2026-12-29
+
+- Fixed Sign out failing if Settings closed while the dialog was open.
+
 ## 1.2.9 - 2026-12-28
 
 - Fixed a crash when a ticket, reply or banner contains HTML with responsive (@media) styles.
