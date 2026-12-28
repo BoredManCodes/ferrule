@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.12 - 2026-12-29
+
+- Tickets have a Files section. Add photos from the camera or gallery, or any file, and save or share what is there.
+- Attach photos and files to a reply.
+- Pictures inside tickets and replies now show. Tap one for the full size.
+- Files is new under More and on each client, with upload and download.
+
 ## 1.2.11 - 2026-12-29
 
 - Home shows an Update button when Google Play has a newer version of Ferrule, with a one-time popup for each new version.

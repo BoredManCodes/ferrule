@@ -74,6 +74,36 @@ class ItflowClient {
     }
   }
 
+  /// Gets a file's content from an endpoint that answers with the file itself.
+  Future<List<int>> download(String module, String action,
+      {Map<String, dynamic>? query}) async {
+    Future<Response<List<int>>> send() => _dio.get<List<int>>(
+          _join(module, action),
+          queryParameters: {if (_keyInQuery) 'api_key': apiKey, ...?query},
+          options: Options(responseType: ResponseType.bytes),
+        );
+    try {
+      Response<List<int>> resp;
+      try {
+        resp = await send();
+      } on DioException catch (e) {
+        if (e.response?.statusCode != 401 || _keyInQuery) rethrow;
+        _keyInQuery = true;
+        resp = await send();
+      }
+      if (resp.headers.value('content-disposition') == null) {
+        throw ApiException("ITFlow didn't send the file.",
+            statusCode: resp.statusCode);
+      }
+      return resp.data ?? const [];
+    } on DioException catch (e) {
+      final sc = e.response?.statusCode;
+      throw ApiException(
+          sc == 404 ? "ITFlow doesn't have that file." : _dioMessage(e),
+          statusCode: sc);
+    }
+  }
+
   Future<ApiResponse> post(
     String module,
     String action, {

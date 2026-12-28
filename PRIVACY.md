@@ -11,8 +11,9 @@ All of the following are kept in your operating system's secure storage (Keychai
 - **Instance URL** — the address of your ITFlow installation.
 - **API key** — created by the app on your ITFlow instance when you sign in with an admin account (named "Ferrule (Android) - <date>" under Admin > API Keys, acting as you and expiring after 90 days, with a replacement made and the old one revoked before then), or one you paste in yourself.
 - **Vault decrypt password** — the password ITFlow issues alongside the API key, sent to your instance with Vault requests so it can read and write encrypted credential entries.
-- **Agent email and password** — used to sign in to your ITFlow web UI for things the v1 API does not cover: creating and rotating the API key, logging time and public notes on tickets, trips, expenses, payments, PDFs and agent banners.
+- **Agent email and password** — used to sign in to your ITFlow web UI for things the v1 API does not cover: creating and rotating the API key, logging time and public notes on tickets, trips, expenses, payments, PDFs, ticket files and agent banners.
 - **App preferences** — theme, accent colour, display name, biometric-unlock toggle, crash-report opt-in choice, trip-tracking mode. These live in regular app preferences, not in secure storage.
+- **Files you share or pick** — sharing a file to another app keeps a copy in Ferrule's temporary folder until you share the next one. Photos and files you pick are also copied to the app's temporary storage by the picker. Files you save go where you choose, and stay there if you remove the app.
 - **Active trip state** — while a GPS trip is being tracked, the start time, the starting GPS coordinates, and the reverse-geocoded starting address are saved to secure storage so the trip survives if you close the app. The state is cleared the moment you stop or discard the trip.
 
 Removing the app, or tapping **Sign out** in Settings, deletes all of the above from your device.
@@ -20,6 +21,7 @@ Removing the app, or tapping **Sign out** in Settings, deletes all of the above 
 ## What Ferrule sends over the network
 
 - **To your ITFlow instance** — every action you take in the app (viewing tickets, clients, assets, etc.) results in an HTTPS request to the instance URL you configured. The developer of Ferrule does not see this traffic.
+- **Photos and files you add** — a photo you take, or a photo or file you pick, is sent to your ITFlow instance when you post it to a ticket, client or expense. Ferrule only gets the ones you pick.
 - **To your ITFlow instance, as a logged-in session** — when you submit time from the Labour Timer, the app signs in as you using the stored agent credentials, fetches a CSRF token, and posts the time entry. This emulates what your browser would do on the ITFlow website.
 - **To Google Maps Platform (maps.googleapis.com)** — only when you actively use GPS trip tracking. When you start a GPS trip and again when you stop it, the app sends your current latitude/longitude to Google's Geocoding API to turn coordinates into a human-readable address, and (on stop) sends the start and end coordinates to Google's Distance Matrix API to calculate driving distance. These requests are made on your behalf using a Google Maps API key embedded in the app. Manual-mode trips do not contact Google. The app does not stream a continuous location feed; only the two points captured at start and stop are sent.
 - **To Stripe** — only if you tap the optional "Support development" button, which opens Stripe's hosted donation page in your browser. Ferrule itself does not see any payment information.
@@ -32,9 +34,11 @@ That is the complete list. Ferrule does not contact any other servers, does not 
 
 If you enable **Require unlock on launch**, the app asks your operating system to verify a biometric or device PIN. The result is a yes/no — no biometric data is ever read, transmitted, or stored by Ferrule.
 
-## Camera (QR scanner)
+## Camera
 
-The QR scanner uses the device camera to decode asset labels. Frames are processed on-device and discarded. Nothing from the camera leaves your device.
+The QR scanner uses the device camera to decode asset labels. Frames are processed on-device and discarded, and never leave your device.
+
+Taking a photo for a ticket, client or expense opens your phone's camera app. The photo goes to your ITFlow instance when you post it, and nowhere else.
 
 ## Location (GPS trip tracking)
 

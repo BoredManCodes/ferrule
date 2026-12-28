@@ -12,6 +12,7 @@
 @Tags(['live'])
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:ferrule/core/api/api_response.dart';
@@ -24,6 +25,8 @@ import 'package:ferrule/features/assets/asset_repository.dart';
 import 'package:ferrule/features/banners/agent_banners.dart';
 import 'package:ferrule/features/clients/client_repository.dart';
 import 'package:ferrule/features/credentials/credential_repository.dart';
+import 'package:ferrule/features/files/file_actions.dart';
+import 'package:ferrule/features/files/files_repository.dart';
 import 'package:ferrule/features/invoices/quick_pay.dart';
 import 'package:ferrule/features/tickets/reply_model.dart';
 import 'package:ferrule/features/tickets/ticket_repository.dart';
@@ -380,6 +383,79 @@ void main() {
       expect(r.ok, isTrue, reason: r.error);
       final t = await container.read(ticketRepositoryProvider).get(ticketId);
       expect(t?.isResolved, isTrue);
+    });
+  });
+
+  group('files', skip: !_live, () {
+    late Directory dir;
+    final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+    setUpAll(() => dir = Directory.systemTemp.createTempSync('ferrule_live'));
+    tearDownAll(() => dir.deleteSync(recursive: true));
+
+    PickedFile make(String name, List<int> bytes) {
+      final f = File('${dir.path}/$name')..writeAsBytesSync(bytes);
+      return PickedFile(name: name, path: f.path, size: bytes.length);
+    }
+
+    Future<int> send(String text, List<PickedFile> files) => web.addTicketReply(
+          ticketId: ticketId,
+          clientId: clientId,
+          statusId: 2,
+          hours: 0,
+          minutes: 0,
+          seconds: 0,
+          replyText: text,
+          replyType: 0,
+          attachments: files,
+        );
+
+    test('photo and text file on a reply come back the same', () async {
+      final text = utf8.encode('notes $stamp');
+      final refused = await send('with files $stamp',
+          [make('photo $stamp.png', png), make('notes $stamp.txt', text)]);
+      expect(refused, 0);
+      final list = await web.fetchTicketAttachments(ticketId);
+      final photo = list.firstWhere((a) => a.name == 'photo $stamp.png');
+      final notes = list.firstWhere((a) => a.name == 'notes $stamp.txt');
+      expect(await web.downloadTicketAttachment(photo.id), png);
+      expect(await web.downloadTicketAttachment(notes.id), text);
+      expect(await web.downloadTicketAttachment(photo.id, thumb: true), isNotEmpty);
+      final rows = (await api.get('ticket_replies', 'read', query: {'ticket_id': ticketId})).rows;
+      expect(rows.where((r) => '${r['ticket_reply']}'.contains('with files $stamp')), hasLength(1));
+    });
+
+    test('files alone go on the ticket without a reply', () async {
+      Future<int> replies() async =>
+          (await api.get('ticket_replies', 'read', query: {'ticket_id': ticketId, 'limit': 500})).rows.length;
+      final before = await replies();
+      expect(await send('', [make('alone $stamp.txt', [65])]), 0);
+      expect(await replies(), before);
+      expect((await web.fetchTicketAttachments(ticketId)).map((a) => a.name),
+          contains('alone $stamp.txt'));
+    });
+
+    test('a type ITFlow skips is counted as refused', () async {
+      expect(await send('refused $stamp', [make('bad $stamp.exe', [1])]), 1);
+    });
+
+    test('an upload over the server limit says so', () async {
+      await expectLater(
+          send('too big $stamp', [make('big $stamp.txt', List.filled(9 * 1024 * 1024, 65))]),
+          throwsA(isA<ApiException>().having((e) => e.message, 'message', contains('size limit'))));
+    });
+
+    test('a missing attachment is an error, not a file', () async {
+      await expectLater(web.downloadTicketAttachment(99999999), throwsA(isA<ApiException>()));
+    });
+
+    test('client file: upload, list, download', () async {
+      final repo = container.read(filesRepositoryProvider);
+      final id = await repo.upload(clientId, make('client $stamp.png', png));
+      final rows = await repo.list(clientId: clientId);
+      expect(rows.firstWhere((f) => f.id == id).name, 'client $stamp.png');
+      expect(await repo.download(id), png);
+      await expectLater(repo.download(99999999), throwsA(isA<ApiException>()));
     });
   });
 

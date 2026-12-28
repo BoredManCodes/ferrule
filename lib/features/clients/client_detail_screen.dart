@@ -203,6 +203,12 @@ class _ClientBody extends ConsumerWidget {
             child: Column(
               children: [
                 ListTile(
+                  leading: const Icon(Icons.folder_outlined),
+                  title: const Text('Files'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/files?client=${client.id}'),
+                ),
+                ListTile(
                   leading: const Icon(Icons.devices_other_outlined),
                   title: const Text('Assets'),
                   trailing: Row(

@@ -7,6 +7,8 @@ import 'package:html/dom.dart' show Element;
 import 'package:html/parser.dart' as html_parser;
 
 import '../../features/expenses/expense_form_data.dart';
+import '../../features/files/file_actions.dart';
+import '../../features/files/ticket_attachments.dart';
 import '../../features/invoices/payment_form_data.dart';
 import '../../features/tickets/reply_model.dart';
 import '../../features/trips/trip.dart';
@@ -954,7 +956,11 @@ class ItflowWebClient {
   /// [statusId]: ITFlow ticket status id; read the instance's own list with
   /// [fetchReplyStatuses].
   /// [replyType]: 0=Internal, 1=Public no email, 2=Public + email.
-  Future<void> addTicketReply({
+  ///
+  /// [attachments] go on the reply, or on the ticket itself when [replyText]
+  /// is empty. ITFlow drops files it doesn't take without saying so; returns
+  /// how many of them never showed up on the ticket.
+  Future<int> addTicketReply({
     required int ticketId,
     required int clientId,
     required int statusId,
@@ -963,39 +969,17 @@ class ItflowWebClient {
     required int seconds,
     required String replyText,
     required int replyType,
+    List<PickedFile> attachments = const [],
   }) async {
-    final csrf = await _getCsrf();
-    final form = FormData.fromMap({
-      'add_ticket_reply': '1',
-      'csrf_token': csrf,
-      'ticket_id': ticketId,
-      'client_id': clientId,
-      'status': statusId,
-      'ticket_reply': replyText,
-      'hours': hours,
-      'minutes': minutes,
-      'seconds': seconds,
-      'public_reply_type': _webReplyType(replyType),
-    });
-    final resp = await _dio.post(
-      '$_root/agent/post.php',
-      data: form,
-      options: Options(
-        headers: {'Referer': '$_root/agent/ticket.php?ticket_id=$ticketId'},
-        contentType: Headers.formUrlEncodedContentType,
-      ),
-    );
+    final before = attachments.isEmpty
+        ? const <int>{}
+        : {for (final a in await fetchTicketAttachments(ticketId)) a.id};
 
-    final loc = resp.headers.value('location');
-    if (loc != null && loc.toLowerCase().contains('login.php')) {
-      // Session expired mid-call. Re-login once and retry.
-      _loggedIn = false;
-      _csrfToken = null;
-      await _ensureLoggedIn();
-      final csrf2 = await _getCsrf();
-      final retry = FormData.fromMap({
+    // Built again for a retry: a FormData and its files can be sent only once.
+    Future<Response<dynamic>> send() async {
+      final form = FormData.fromMap({
         'add_ticket_reply': '1',
-        'csrf_token': csrf2,
+        'csrf_token': await _getCsrf(),
         'ticket_id': ticketId,
         'client_id': clientId,
         'status': statusId,
@@ -1005,32 +989,86 @@ class ItflowWebClient {
         'seconds': seconds,
         'public_reply_type': _webReplyType(replyType),
       });
-      final retryResp = await _dio.post(
+      for (final f in attachments) {
+        form.files.add(MapEntry(
+          'attachments[]',
+          await MultipartFile.fromFile(f.path, filename: f.name),
+        ));
+      }
+      return _dio.post(
         '$_root/agent/post.php',
-        data: retry,
+        data: form,
         options: Options(
           headers: {'Referer': '$_root/agent/ticket.php?ticket_id=$ticketId'},
           contentType: Headers.formUrlEncodedContentType,
         ),
       );
-      if (retryResp.statusCode != null && retryResp.statusCode! >= 400) {
-        throw ApiException(
-          'Reply failed: HTTP ${retryResp.statusCode}',
-          statusCode: retryResp.statusCode,
-        );
-      }
-      await _raiseOnFlashError(retryResp);
-      return;
     }
 
-    if (resp.statusCode != null && resp.statusCode! >= 400) {
+    var resp = await send();
+    if ((resp.headers.value('location') ?? '')
+        .toLowerCase()
+        .contains('login.php')) {
+      // Session expired mid-call. Re-login once and retry.
+      _loggedIn = false;
+      _csrfToken = null;
+      await _ensureLoggedIn();
+      resp = await send();
+    }
+
+    final status = resp.statusCode ?? 0;
+    // PHP throws the whole form away when it's over post_max_size, so the
+    // page answers as if nothing was sent instead of going back to the ticket.
+    if (attachments.isNotEmpty &&
+        (status == 413 ||
+            !(resp.headers.value('location') ?? '').contains('ticket'))) {
       throw ApiException(
-        'Reply failed: HTTP ${resp.statusCode}',
-        statusCode: resp.statusCode,
+        "The server didn't take the upload. The files may be over its size limit.",
+        statusCode: status,
       );
+    }
+    if (status >= 400) {
+      throw ApiException('Reply failed: HTTP $status', statusCode: status);
     }
     // A 302 back to the ticket page, with a flash saying how it went.
     await _raiseOnFlashError(resp);
+    if (attachments.isEmpty) return 0;
+    final added = (await fetchTicketAttachments(ticketId))
+        .where((a) => !before.contains(a.id))
+        .length;
+    return added >= attachments.length ? 0 : attachments.length - added;
+  }
+
+  Future<List<TicketAttachment>> fetchTicketAttachments(int ticketId) async =>
+      parseTicketAttachments(await _getTicketPage(ticketId));
+
+  /// A ticket attachment's content, or a small version of a picture.
+  Future<List<int>> downloadTicketAttachment(int id, {bool thumb = false}) async {
+    Future<Response<List<int>>> fetch() => _dio.get<List<int>>(
+          '$_root/agent/ticket_attachment.php',
+          queryParameters: {
+            'attachment_id': id,
+            if (thumb) 'thumb': 1,
+          },
+          options: Options(responseType: ResponseType.bytes),
+        );
+    await _ensureLoggedIn();
+    var resp = await fetch();
+    if ((resp.headers.value('location') ?? '')
+        .toLowerCase()
+        .contains('login.php')) {
+      _loggedIn = false;
+      _csrfToken = null;
+      await _ensureLoggedIn();
+      resp = await fetch();
+    }
+    // Refusals are pages; only a real file comes with a disposition.
+    if (resp.statusCode != 200 ||
+        resp.headers.value('content-disposition') == null) {
+      throw ApiException("ITFlow didn't send the file. It may have been deleted.",
+          statusCode: resp.statusCode);
+    }
+    return resp.data ?? const [];
   }
 
   /// Loads one of ITFlow's ajax modals and returns its HTML. The endpoint

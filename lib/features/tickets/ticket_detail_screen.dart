@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/util.dart';
 import '../../core/widgets.dart';
 import '../clients/client_repository.dart';
+import '../files/ticket_attachments.dart';
+import '../files/ticket_files.dart';
 import '../timer/log_reply_sheet.dart';
 import '../timer/timer_state.dart';
 import 'reply_model.dart';
@@ -56,6 +58,7 @@ class TicketDetailScreen extends ConsumerWidget {
               onPressed: () {
                 ref.invalidate(ticketProvider(id));
                 ref.invalidate(ticketRepliesProvider(id));
+                ref.invalidate(ticketAttachmentsProvider(id));
               },
             ),
         ],
@@ -77,6 +80,7 @@ class TicketDetailScreen extends ConsumerWidget {
             onRefresh: () async {
               ref.invalidate(ticketProvider(id));
               ref.invalidate(ticketRepliesProvider(id));
+              ref.invalidate(ticketAttachmentsProvider(id));
               ref.invalidate(clientBannersProvider(ticket.clientId ?? 0));
               ref.invalidate(globalBannersProvider);
             },
@@ -97,6 +101,8 @@ class TicketDetailScreen extends ConsumerWidget {
                   text:
                       'Reply lets you choose an internal note (your team only), a public reply, or a public reply emailed to the contact, and move the ticket to another status. The pencil up top edits it.',
                 ),
+                const SizedBox(height: 16),
+                TicketFilesCard(ticket: ticket),
                 const SizedBox(height: 24),
                 Text('Replies',
                     style: Theme.of(context).textTheme.titleMedium),
@@ -436,7 +442,8 @@ class _SubjectDetailsCard extends StatelessWidget {
         .replaceAll('&nbsp;', ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
-    final hasDetails = detailsText.isNotEmpty;
+    final hasDetails =
+        detailsText.isNotEmpty || (ticket.details ?? '').contains('<img');
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -458,6 +465,7 @@ class _SubjectDetailsCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               child: Html(
                 data: ticket.details!,
+                extensions: [ticketPictures()],
                 style: {
                   'body': Style(
                     margin: Margins.zero,
@@ -728,6 +736,7 @@ class _ReplyCard extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
                       child: Html(
                         data: reply.bodyHtml,
+                        extensions: [ticketPictures()],
                         style: {
                           'body': Style(
                             margin: Margins.zero,

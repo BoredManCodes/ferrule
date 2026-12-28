@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/providers.dart';
 import '../../core/widgets/ai_reword_button.dart';
+import '../files/file_actions.dart';
+import '../files/ticket_attachments.dart';
+import '../files/ticket_files.dart';
 import '../tickets/ticket_repository.dart';
 import 'time_log_history.dart';
 import 'timer_state.dart';
@@ -40,6 +43,7 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
   int? _statusId; // null until picked: keeps the ticket's current status
   bool _busy = false;
   String? _error;
+  List<PickedFile> _files = const [];
   bool _timeExpanded = false; // reply-only: collapsed until user taps
 
   // ITFlow's own reply-form values.
@@ -74,7 +78,20 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
     if (picked != null) setState(() => _duration = picked);
   }
 
+  Future<void> _attach() async {
+    setState(() => _error = null);
+    final picked = await pickTicketFiles(context, ref, onSkipped: (message) {
+      if (mounted) setState(() => _error = message);
+    });
+    if (mounted) setState(() => _files = [..._files, ...picked]);
+  }
+
   Future<void> _submit({required bool postToItflow}) async {
+    if (!postToItflow && _files.isNotEmpty) {
+      setState(() => _error =
+          "Files can't be saved locally. Post the reply, or remove them first.");
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -82,6 +99,7 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
     final h = _duration.inHours;
     final m = _duration.inMinutes % 60;
     final s = _duration.inSeconds % 60;
+    var refused = 0;
     try {
       if (postToItflow) {
         final web = ref.read(itflowWebClientProvider);
@@ -93,7 +111,7 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
         // endpoint covers Internal and Public + email (it always emails on
         // Public); a public note without email can't go through it.
         if (web != null) {
-          await web.addTicketReply(
+          refused = await web.addTicketReply(
             ticketId: widget.ticketId,
             clientId: clientId,
             statusId: status,
@@ -102,6 +120,7 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
             seconds: s,
             replyText: _reply.text,
             replyType: _replyType,
+            attachments: _files,
           );
         } else if (_replyType != 1) {
           final result = await ref.read(ticketRepositoryProvider).addReply(
@@ -141,16 +160,19 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
         ref.invalidate(ticketsProvider);
         ref.invalidate(ticketProvider(widget.ticketId));
         ref.invalidate(ticketRepliesProvider(widget.ticketId));
+        ref.invalidate(ticketAttachmentsProvider(widget.ticketId));
       }
       if (!mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(_successMessage(postToItflow)),
+          content: Text(refused > 0
+              ? '${_successMessage(postToItflow)}, but ${refusedText(refused)}'
+              : _successMessage(postToItflow)),
         ),
       );
     } catch (e) {
-      setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = errorText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -233,10 +255,34 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
                   alignLabelWithHint: true,
                 ),
               ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: AiRewordButton(controller: _reply),
+              Wrap(
+                alignment: WrapAlignment.end,
+                children: [
+                  if (hasWeb)
+                    TextButton.icon(
+                      onPressed: _busy ? null : _attach,
+                      icon: const Icon(Icons.attach_file, size: 18),
+                      label: const Text('Attach'),
+                    ),
+                  AiRewordButton(controller: _reply),
+                ],
               ),
+              if (_files.isNotEmpty)
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final f in _files)
+                      InputChip(
+                        label: Text('${f.name} (${fileSize(f.size)})'),
+                        onDeleted: _busy
+                            ? null
+                            : () => setState(() => _files = [
+                                  for (final x in _files)
+                                    if (x != f) x,
+                                ]),
+                      ),
+                  ],
+                ),
               const SizedBox(height: 12),
               Row(
                 children: [

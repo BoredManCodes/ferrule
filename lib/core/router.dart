@@ -17,6 +17,7 @@ import '../features/credentials/credential_form_screen.dart';
 import '../features/credentials/credentials_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/expenses/expense_form_screen.dart';
+import '../features/files/files_screen.dart';
 import '../features/invoices/pay_qr_screen.dart';
 import '../features/invoices/payment_form_screen.dart';
 import '../features/invoices/quick_pay.dart';
@@ -239,6 +240,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                     id: int.parse(s.pathParameters['id']!)),
               ),
             ],
+          ),
+          GoRoute(
+            path: '/files',
+            builder: (_, s) => FilesScreen(
+                clientId: int.tryParse(s.uri.queryParameters['client'] ?? '')),
           ),
           GoRoute(
             path: '/domains',
