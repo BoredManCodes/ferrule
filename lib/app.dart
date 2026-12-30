@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,7 +13,9 @@ import 'core/auth/mfa_prompt_dialog.dart';
 import 'core/router.dart';
 import 'core/settings/app_settings.dart';
 import 'core/storage/secure_store.dart';
+import 'core/settings/ui_prefs.dart';
 import 'core/theme.dart';
+import 'core/usage/usage.dart';
 
 class FerruleApp extends ConsumerStatefulWidget {
   const FerruleApp({super.key});
@@ -22,10 +26,19 @@ class FerruleApp extends ConsumerStatefulWidget {
 
 class _FerruleAppState extends ConsumerState<FerruleApp> {
   Credentials? _lastSeenCreds;
+  late final AppLifecycleListener _lifecycle;
+  Timer? _usageTimer;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onRestart: () => Usage.action(UsageAction.appOpen),
+      onHide: Usage.flush,
+    );
+    _usageTimer =
+        Timer.periodic(const Duration(minutes: 2), (_) => Usage.flush());
+    Usage.settings = _usedOptions;
     MfaBridge.prompt = ({required String email, String? error}) async {
       final ctx =
           ref.read(routerProvider).routerDelegate.navigatorKey.currentContext;
@@ -50,6 +63,35 @@ class _FerruleAppState extends ConsumerState<FerruleApp> {
         _lastSeenCreds = null;
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _usageTimer?.cancel();
+    super.dispose();
+  }
+
+  /// The options usage counts include, for people who opted in.
+  Map<String, String> _usedOptions() {
+    final s = ref.read(appSettingsProvider).value;
+    final c = ref.read(credentialsProvider).value;
+    final bar = ref.read(uiPrefsProvider).value?.bar ?? const <String>[];
+    return {
+      if (s != null) ...{
+        'theme': s.themeMode,
+        'accent': s.accentMode,
+        'applock': s.requireDeviceUnlock ? 'on' : 'off',
+        'trips': s.tripMode ?? 'ask',
+      },
+      'signin': c == null
+          ? 'none'
+          : c.apiKeyManaged
+              ? 'login'
+              : 'key',
+      'weblogin': c?.hasWebCreds ?? false ? 'yes' : 'no',
+      for (final p in bar) 'bar:$p': 'yes',
+    };
   }
 
   /// Runs after every credentials change. Sequenced (branding then

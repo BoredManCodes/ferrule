@@ -16,6 +16,7 @@ import '../../features/trips/trip_form_data.dart';
 import '../auth/mfa_bridge.dart';
 import 'api_response.dart';
 import 'server_trust.dart';
+import '../usage/usage.dart';
 
 /// Drives the ITFlow web UI directly (login + agent/post.php).
 /// Used for features the v1 API does not expose, e.g. logging time on a ticket reply.
@@ -1032,6 +1033,8 @@ class ItflowWebClient {
     }
     // A 302 back to the ticket page, with a flash saying how it went.
     await _raiseOnFlashError(resp);
+    if (replyText.isNotEmpty) Usage.action(UsageAction.ticketReply);
+    if (attachments.isNotEmpty) Usage.action(UsageAction.fileUpload);
     if (attachments.isEmpty) return 0;
     final added = (await fetchTicketAttachments(ticketId))
         .where((a) => !before.contains(a.id))

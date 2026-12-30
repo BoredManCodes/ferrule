@@ -14,6 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/itflow_web_client.dart';
 import '../../core/api/providers.dart';
+import '../../core/usage/usage.dart';
 
 enum BannerTone { info, warning, danger }
 
@@ -309,7 +310,7 @@ class AgentBannerRepository {
         'client_id': clientId,
         'starts_at': startsAt,
         'ends_at': endsAt,
-      });
+      }).then((_) => Usage.action(UsageAction.bannerSave));
 
   Future<void> hide(int id) => web.postAgentQuiet({'hide_agent_banner': id});
   // ITFlow flashes "archived" and "deleted" in red even when they worked.

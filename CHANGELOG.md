@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.14 - 2026-12-30
+
+- Ferrule can now share anonymous usage counts, such as which screens and features get used. It's off unless you turn it on, separate from crash reports, and has its own switch in Settings, Privacy.
+- The privacy policy lists everything that is counted, with links to the code in the app and on the server.
+
 ## 1.2.13 - 2026-12-29
 
 - Emails in tickets and replies now show with their full layout, like on the ITFlow website. Many came up blank before.

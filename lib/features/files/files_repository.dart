@@ -7,6 +7,7 @@ import '../../core/api/api_response.dart';
 import '../../core/api/providers.dart';
 import '../../core/util.dart';
 import 'file_actions.dart';
+import '../../core/usage/usage.dart';
 
 /// A file kept under a client's Files in ITFlow.
 class ClientFile {
@@ -63,6 +64,7 @@ class FilesRepository {
     if (!resp.success || id == null) {
       throw ApiException(resp.message ?? 'ITFlow refused ${file.name}.');
     }
+    Usage.action(UsageAction.fileUpload);
     return id;
   }
 }

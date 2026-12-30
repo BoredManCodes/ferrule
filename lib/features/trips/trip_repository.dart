@@ -4,6 +4,7 @@ import '../../core/api/providers.dart';
 import '../../core/services/location_service.dart';
 import 'trip.dart';
 import 'trip_form_data.dart';
+import '../../core/usage/usage.dart';
 
 class TripRepository {
   final Ref ref;
@@ -42,6 +43,7 @@ class TripRepository {
       clientId: clientId,
       roundtrip: roundtrip,
     );
+    Usage.action(UsageAction.tripSave);
   }
 }
 

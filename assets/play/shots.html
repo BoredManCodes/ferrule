@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>Play screenshots</title>
+<!-- Rendered to PNG by render.mjs. raw/ holds the plain captures from the demo server. -->
+<style>
+*{box-sizing:border-box;margin:0}body{font-family:Bahnschrift,"DIN Alternate",sans-serif;background:#888}
+.s{position:relative;width:1080px;height:1920px;overflow:hidden;background:var(--b);color:var(--f)}
+h1{position:absolute;left:72px;right:60px;top:84px;font-weight:700;font-size:var(--h,112px);line-height:1;letter-spacing:-.02em;text-wrap:balance}
+p{position:absolute;left:76px;right:90px;top:var(--p,346px);font-size:44px;line-height:1.25;font-weight:400}
+.ph{position:absolute;left:120px;top:var(--t,560px);width:840px;height:1867px;border-radius:84px;background:#0c0d16;padding:20px}
+.ph img{display:block;width:800px;height:1778px;border-radius:64px;object-fit:cover;object-position:top}
+.band{position:absolute;left:0;right:0;top:var(--y);height:84px;background:linear-gradient(#ffd166 0 12%,#f0a020 12% 48%,#d9820f 48% 80%,#a85a06 80%)}
+.ink{--b:#2c2a86;--f:#fff}.vio{--b:#4f46e5;--f:#fff}.pap{--b:#eef0fb;--f:#1d1b5e}.amb{--b:#f6b73c;--f:#1d1b5e}
+#g{position:relative;width:1024px;height:500px;background:#2c2a86;color:#fff;overflow:hidden}
+#g h1{left:56px;top:92px;right:auto;width:560px;font-size:84px}#g p{left:59px;top:290px;width:480px;font-size:31px}
+#g .ph{left:650px;top:70px;width:300px;height:667px;border-radius:32px;padding:8px}#g .ph img{width:284px;height:631px;border-radius:25px}
+#g .band{top:404px;height:36px}
+</style><main></main><script>
+const S=[
+['ink','home','Do you use ITFlow?','You need this companion app.',{y:1700}],
+['pap','ticket','Answer tickets from the car park','Read, reply, attach a photo, resolve.',{y:1700}],
+['vio','timer','Time every job','Start it when you arrive. It goes on the ticket.',{y:1700}],
+['amb','vault','The password, when you’re at the rack','Your ITFlow vault, with optional app lock.',{y:1700}],
+['pap','asset','Every device you look after','Scan an asset label to open its record.',{y:1700}],
+['ink','pay','Take payment before you leave','Record it against the invoice on the spot.',{y:1700}],
+['vio','trips','Log every trip','GPS or typed in. Saved to ITFlow.',{y:1700}],
+['ink','more','Your server. Your data.','Ferrule talks straight to your own ITFlow. Unofficial and open source.',{y:1700}]];
+const m=document.querySelector('main');
+S.forEach(([c,i,h,p,o],n)=>{m.insertAdjacentHTML('beforeend',`<div class="s ${c}" id="s${n+1}" style="--y:${o.y}px"><h1>${h}</h1><p>${p}</p><div class="band"></div><div class="ph"><img src="raw/${i}.png"></div></div>`)});
+m.insertAdjacentHTML('beforeend','<div id="g"><div class="band"></div><h1>Do you use ITFlow?</h1><p>Ferrule puts it in your pocket.</p><div class="ph"><img src="raw/home.png"></div></div>');
+// Keep the line under the headline clear of it, however many rows it took.
+document.fonts.ready.then(()=>{for(const s of document.querySelectorAll('.s')){const h=s.querySelector('h1'),p=s.querySelector('p');p.style.top=h.offsetTop+h.offsetHeight+28+'px';s.querySelector('.ph').style.top=p.offsetTop+p.offsetHeight+64+'px'}document.body.dataset.ready=1});
+</script>

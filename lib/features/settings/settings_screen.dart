@@ -10,6 +10,7 @@ import '../../core/auth/app_lock.dart';
 import '../../core/sentry/sentry_config.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/settings/crash_consent.dart';
+import '../../core/usage/usage.dart';
 import '../../core/settings/ui_prefs.dart';
 import '../../core/storage/secure_store.dart';
 import '../easter_eggs/snake_game.dart';
@@ -248,6 +249,7 @@ class SettingsScreen extends ConsumerWidget {
           const Divider(),
           const _SectionHeader('Privacy'),
           if (sentryConfigured) _CrashConsentTile(),
+          if (usageConfigured) const _UsageConsentTile(),
           ListTile(
             leading: const Icon(Icons.policy_outlined),
             title: const Text('Privacy policy'),
@@ -863,6 +865,39 @@ class _CrashConsentTile extends ConsumerWidget {
           await notifier.optOut();
         }
       },
+    );
+  }
+}
+
+class _UsageConsentTile extends ConsumerWidget {
+  const _UsageConsentTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final on = ref.watch(usageConsentProvider).value == UsageConsent.optedIn;
+    return Column(
+      children: [
+        SwitchListTile(
+          secondary: const Icon(Icons.bar_chart),
+          title: const Text('Share anonymous usage counts'),
+          subtitle: Text(
+            on
+                ? 'Screens, features and options used, under a random ID that '
+                    'changes monthly.'
+                : 'Off. Nothing is counted or sent.',
+          ),
+          value: on,
+          onChanged: (v) => ref.read(usageConsentProvider.notifier).set(v),
+        ),
+        ListTile(
+          leading: const Icon(Icons.code),
+          title: const Text('Usage counting code'),
+          subtitle: const Text('Read what the app counts, on GitHub'),
+          trailing: const Icon(Icons.open_in_new, size: 18),
+          onTap: () => launchUrl(Uri.parse(usageCodeUrl),
+              mode: LaunchMode.externalApplication),
+        ),
+      ],
     );
   }
 }

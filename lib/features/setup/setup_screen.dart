@@ -16,6 +16,7 @@ import '../../core/api/server_trust.dart';
 import '../../core/auth/api_key_provisioning.dart';
 import '../../core/auth/certificate_dialog.dart';
 import '../../core/storage/secure_store.dart';
+import '../../core/usage/usage.dart';
 
 /// How this device gets its API key.
 enum _Mode { admin, code, key }
@@ -175,6 +176,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         return;
       }
       await ref.read(credentialsProvider.notifier).save(creds);
+      Usage.action(UsageAction.signIn);
     } catch (e) {
       final msg = switch (e) {
         ApiException() => e.message,

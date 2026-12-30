@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../core/usage/usage.dart';
 
 /// A file on the phone, picked to send to ITFlow.
 class PickedFile {
@@ -130,6 +131,7 @@ Future<void> saveOrShare(
         duration: const Duration(minutes: 5)));
   try {
     final bytes = Uint8List.fromList(await load());
+    Usage.action(UsageAction.fileDownload);
     messenger.hideCurrentSnackBar();
     final safe = safeFileName(name);
     if (share) {

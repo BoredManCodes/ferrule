@@ -1,0 +1,23 @@
+[Unit]
+Description=Ferrule usage counts
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/ferrule-usage/usage.py
+Environment=USAGE_DB=/var/lib/ferrule-usage/usage.db USAGE_PORT=8790
+DynamicUser=yes
+StateDirectory=ferrule-usage
+StateDirectoryMode=0700
+Restart=on-failure
+MemoryMax=128M
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressAllow=localhost
+IPAddressDeny=any
+
+[Install]
+WantedBy=multi-user.target

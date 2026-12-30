@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_response.dart';
 import '../../core/api/providers.dart';
 import 'credential_model.dart';
+import '../../core/usage/usage.dart';
 
 class CredentialRepository {
   final Ref ref;
@@ -76,6 +77,7 @@ class CredentialRepository {
       includeDecrypt: true,
     );
     if (!resp.success) return (id: null, error: resp.message);
+    Usage.action(UsageAction.vaultCreate);
     return (id: resp.insertId, error: null);
   }
 
@@ -88,6 +90,7 @@ class CredentialRepository {
       body: {..._toPostBody(data), 'credential_id': id},
       includeDecrypt: true,
     );
+    if (resp.success) Usage.action(UsageAction.vaultEdit);
     return (ok: resp.success, error: resp.message);
   }
 }

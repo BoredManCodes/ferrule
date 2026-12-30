@@ -10,6 +10,7 @@ import '../../core/api/providers.dart';
 import '../../core/util.dart';
 import '../readonly/readonly_screens.dart';
 import 'cash_tender.dart';
+import '../../core/usage/usage.dart';
 
 const quickPayScope = 'On-site payment, details to follow';
 const quickPayLineName = 'On-site service';
@@ -124,6 +125,7 @@ class QuickPayRepository {
       final r = await api.get('invoices', 'read', query: {'invoice_id': id});
       return toDouble(r.row?['invoice_amount']) ?? amount;
     });
+    Usage.action(UsageAction.quickPay);
     return QuickPayResult(id, total, warning: warning);
   }
 

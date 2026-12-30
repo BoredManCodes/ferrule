@@ -9,7 +9,7 @@ import '../features/assets/assets_screen.dart';
 import '../features/banners/banner_screens.dart';
 import '../features/clients/client_detail_screen.dart';
 import '../features/clients/clients_screen.dart';
-import '../features/consent/crash_consent_screen.dart';
+import '../features/consent/consent_screen.dart';
 import '../features/contacts/contact_detail_screen.dart';
 import '../features/contacts/contacts_screen.dart';
 import '../features/credentials/credential_detail_screen.dart';
@@ -47,6 +47,7 @@ import 'sentry/sentry_config.dart';
 import 'settings/app_settings.dart';
 import 'settings/crash_consent.dart';
 import 'settings/ui_prefs.dart';
+import 'usage/usage.dart';
 
 /// Where to send someone at [loc], or null to stay. Gates in order:
 /// crash consent, sign-in, app lock, then the welcome tour. Each gate's
@@ -76,15 +77,17 @@ final routerProvider = Provider<GoRouter>((ref) {
   // Don't `watch` credentialsProvider here — that would rebuild the whole
   // GoRouter on every auth change and reset the navigation stack. Instead,
   // read fresh inside redirect and use refreshListenable for re-evaluation.
-  return GoRouter(
+  final router = GoRouter(
     initialLocation: '/',
     redirect: (context, state) {
       final auth = ref.read(credentialsProvider);
       final consent = ref.read(crashConsentProvider);
+      final usage = ref.read(usageConsentProvider);
       final settings = ref.read(appSettingsProvider);
       final ui = ref.read(uiPrefsProvider);
       if (auth.isLoading ||
           consent.isLoading ||
+          usage.isLoading ||
           settings.isLoading ||
           ui.isLoading) {
         return null;
@@ -93,7 +96,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         loc: state.matchedLocation,
         loggedIn: auth.value != null,
         consentNeeded:
-            sentryConfigured && consent.value == CrashConsent.unset,
+            (sentryConfigured && consent.value == CrashConsent.unset) ||
+                (usageConfigured && usage.value == UsageConsent.unset),
         lockRequired: ref.read(lockRequiredProvider),
         tourDone: ui.value?.tourDone ?? true,
       );
@@ -101,7 +105,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: _AuthListenable(ref),
     routes: [
       GoRoute(
-          path: '/consent', builder: (_, __) => const CrashConsentScreen()),
+          path: '/consent', builder: (_, __) => const ConsentScreen()),
       GoRoute(path: '/setup', builder: (_, __) => const SetupScreen()),
       GoRoute(path: '/lock', builder: (_, __) => const LockScreen()),
       GoRoute(
@@ -419,12 +423,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  trackScreens(router);
+  return router;
 });
 
 class _AuthListenable extends ChangeNotifier {
   _AuthListenable(Ref ref) {
     ref.listen(credentialsProvider, (_, __) => notifyListeners());
     ref.listen(crashConsentProvider, (_, __) => notifyListeners());
+    ref.listen(usageConsentProvider, (_, __) => notifyListeners());
     ref.listen(appSettingsProvider, (_, __) => notifyListeners());
     ref.listen(appLockProvider, (_, __) => notifyListeners());
     ref.listen(uiPrefsProvider, (_, __) => notifyListeners());

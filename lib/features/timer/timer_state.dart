@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../../core/usage/usage.dart';
 
 class ActiveTimer {
   final int ticketId;
@@ -92,6 +93,7 @@ class TimerController extends AsyncNotifier<ActiveTimer?> {
     );
     await _persist(t);
     state = AsyncValue.data(t);
+    Usage.action(UsageAction.timerStart);
   }
 
   Future<void> pause() async {
@@ -116,6 +118,7 @@ class TimerController extends AsyncNotifier<ActiveTimer?> {
     final total = cur.elapsed();
     await _persist(null);
     state = const AsyncValue.data(null);
+    Usage.action(UsageAction.timerStop);
     return total;
   }
 

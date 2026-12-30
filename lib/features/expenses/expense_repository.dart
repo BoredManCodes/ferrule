@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/providers.dart';
 import 'expense_form_data.dart';
+import '../../core/usage/usage.dart';
 
 class ExpenseRepository {
   final Ref ref;
@@ -41,6 +42,7 @@ class ExpenseRepository {
       receiptBytes: receiptBytes,
       receiptFileName: receiptFileName,
     );
+    Usage.action(UsageAction.expenseCreate);
   }
 }
 

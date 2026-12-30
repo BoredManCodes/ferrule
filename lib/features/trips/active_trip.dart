@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/services/trip_notifications.dart';
+import '../../core/usage/usage.dart';
 
 /// The starting snapshot for an in-progress trip. Persisted to secure storage
 /// so it survives app close — the trip is only finalised when the user taps
@@ -87,6 +88,7 @@ class ActiveTripController extends AsyncNotifier<ActiveTrip?> {
           startAddress: trip.startAddress,
         );
     state = AsyncValue.data(trip);
+    Usage.action(UsageAction.tripStart);
   }
 
   Future<ActiveTrip?> stopAndClear() async {

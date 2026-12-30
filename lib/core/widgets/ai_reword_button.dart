@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/providers.dart';
+import '../usage/usage.dart';
 
 /// A compact button that calls the ITFlow web UI's AI reword endpoint and
 /// replaces the text in the given controller with the response.
@@ -44,6 +45,7 @@ class _AiRewordButtonState extends ConsumerState<AiRewordButton> {
             'Web credentials not set. Add agent email + password in Settings to use AI reword.');
       }
       final out = await web.rewordText(input);
+      Usage.action(UsageAction.aiReword);
       if (!mounted) return;
       widget.controller.text = out;
       widget.controller.selection =

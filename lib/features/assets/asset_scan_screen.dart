@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import '../../core/usage/usage.dart';
 
 class AssetScanScreen extends ConsumerStatefulWidget {
   const AssetScanScreen({super.key});
@@ -63,6 +64,7 @@ class _AssetScanScreenState extends ConsumerState<AssetScanScreen> {
     }
 
     _handling = true;
+    Usage.action(UsageAction.assetScan);
     await _controller.stop();
     if (!mounted) return;
     context.pushReplacement('/assets/$id');

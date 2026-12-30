@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/providers.dart';
 import 'payment_form_data.dart';
+import '../../core/usage/usage.dart';
 
 class PaymentRepository {
   final Ref ref;
@@ -37,6 +38,7 @@ class PaymentRepository {
       reference: reference,
       emailReceipt: emailReceipt,
     );
+    Usage.action(UsageAction.paymentCreate);
   }
 }
 

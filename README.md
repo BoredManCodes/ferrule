@@ -173,7 +173,7 @@ Internal testing? Same `release-internal.ps1` without `-NoPromote`. `scripts/pro
 | HTTP | [Dio](https://pub.dev/packages/dio) + `dio_cookie_manager`, [html](https://pub.dev/packages/html) parser |
 | Storage | [flutter_secure_storage](https://pub.dev/packages/flutter_secure_storage) (keychain / Keystore) |
 | Auth | [local_auth](https://pub.dev/packages/local_auth) for biometrics |
-| Telemetry | [sentry_flutter](https://pub.dev/packages/sentry_flutter), opt-in |
+| Telemetry | [sentry_flutter](https://pub.dev/packages/sentry_flutter) for crashes and [our own usage counts](lib/core/usage/usage.dart), both opt-in |
 | Capture | [mobile_scanner](https://pub.dev/packages/mobile_scanner), [image_picker](https://pub.dev/packages/image_picker), [file_picker](https://pub.dev/packages/file_picker) |
 | Share | [share_plus](https://pub.dev/packages/share_plus), [path_provider](https://pub.dev/packages/path_provider) |
 
@@ -186,7 +186,7 @@ $ traceroute your.data
  3  *  *  *
 ```
 
-All network traffic goes to **your** ITFlow instance and nowhere else, except optional Sentry crash reports if you've configured a DSN. The privacy policy is bundled as `PRIVACY.md` and renders in-app at *Settings -> Privacy policy* so it works offline and survives a GitHub outage.
+All network traffic goes to **your** ITFlow instance and nowhere else, except two opt-in extras: Sentry crash reports (needs `SENTRY_DSN`) and anonymous usage counts (needs `USAGE_URL`). Builds without those values send neither and never ask. The usage counts come from [`lib/core/usage/usage.dart`](lib/core/usage/usage.dart) and go to the small server in [`server/usage`](server/usage). The privacy policy is bundled as `PRIVACY.md` and renders in-app at *Settings -> Privacy policy* so it works offline and survives a GitHub outage.
 
 ## `$ ferrule --easter-eggs`
 

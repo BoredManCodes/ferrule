@@ -5,6 +5,7 @@ import '../../core/api/providers.dart';
 import '../../core/util.dart';
 import 'reply_model.dart';
 import 'ticket_model.dart';
+import '../../core/usage/usage.dart';
 
 class TicketRepository {
   final Ref ref;
@@ -74,6 +75,7 @@ class TicketRepository {
       'ticket_billable': billable ? 1 : 0,
     });
     if (!resp.success) return (id: null, error: resp.message);
+    Usage.action(UsageAction.ticketCreate);
     return (id: resp.insertId, error: null);
   }
 
@@ -87,6 +89,7 @@ class TicketRepository {
         'ticket_id': ticketId,
         if (clientId > 0) 'client_id': clientId,
       });
+      if (resp.success) Usage.action(UsageAction.ticketResolve);
       return (ok: resp.success, error: resp.success ? null : resp.message);
     } on ApiException catch (e) {
       return (ok: false, error: e.message);
@@ -128,6 +131,7 @@ class TicketRepository {
             '${two(timeWorked.inHours)}:${two(timeWorked.inMinutes % 60)}:${two(timeWorked.inSeconds % 60)}',
       });
       if (!resp.success) return (ok: false, error: resp.message ?? 'Failed');
+      Usage.action(UsageAction.ticketReply);
       return (ok: true, error: null);
     } on ApiException catch (e) {
       return (ok: false, error: e.message);
@@ -183,7 +187,10 @@ class TicketRepository {
           'ticket_details': details ?? current.details ?? '',
           'ticket_priority': priority ?? current.priority ?? 'Medium',
         });
-        if (resp.success) return (ok: true, error: null);
+        if (resp.success) {
+          Usage.action(UsageAction.ticketEdit);
+          return (ok: true, error: null);
+        }
         // "no rows changed" is how ITFlow answers an edit that changed
         // nothing; that isn't a failure.
         if ((resp.message ?? '').contains('no rows changed')) {

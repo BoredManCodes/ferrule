@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/providers.dart';
 import 'asset_model.dart';
+import '../../core/usage/usage.dart';
 
 class AssetRepository {
   final Ref ref;
@@ -85,6 +86,7 @@ class AssetRepository {
     final resp =
         await client.post('assets', 'create', body: _toPostBody(data));
     if (!resp.success) return (id: null, error: resp.message);
+    Usage.action(UsageAction.assetCreate);
     return (id: resp.insertId, error: null);
   }
 
@@ -96,6 +98,7 @@ class AssetRepository {
       'update',
       body: {..._toPostBody(data), 'asset_id': id},
     );
+    if (resp.success) Usage.action(UsageAction.assetEdit);
     return (ok: resp.success, error: resp.message);
   }
 
@@ -107,6 +110,7 @@ class AssetRepository {
       'asset_id': id,
       if ((current?.clientId ?? 0) > 0) 'client_id': current!.clientId,
     });
+    if (resp.success) Usage.action(UsageAction.assetDelete);
     return (ok: resp.success, error: resp.message);
   }
 }
