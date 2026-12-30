@@ -19,14 +19,12 @@ NAME
        ferrule - mobile/desktop client for an ITFlow MSP backend
 
 DESCRIPTION
-       A ferrule is the metal sleeve crimped onto the end of a
-       cable, pencil, or umbrella to keep the strands bound and
-       stop them fraying.
+       A ferrule is a small metal sleeve that connects things and
+       holds them together.
 
-       This Ferrule does the same job for an ITFlow instance: it
-       binds the loose ends (REST endpoints, agent CSRF flows,
-       PDF exports, guest links) into one client surface without
-       changing what's inside.
+       This Ferrule does that for ITFlow: it connects your phone to
+       your server and holds your tickets, time, passwords and trips
+       together in one place.
 
 SEE ALSO
        itflow(1), flutter(1), make-coffee-first(1)

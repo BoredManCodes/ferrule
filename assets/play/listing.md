@@ -12,6 +12,8 @@ Do you use ITFlow? Take your tickets, timer, trips and vault to the job.
 
 ## Full description
 
+A ferrule is a small metal sleeve that connects things and holds them together. This app does that for ITFlow: it connects your phone to your server and holds your tickets, time, passwords and trips together in one place.
+
 Do you use ITFlow? Ferrule is the companion app for it. Answer a ticket from the car park, look up the firewall password in the comms cupboard, and log your time before you drive off.
 
 ITFlow is the open-source ticketing, documentation and billing system used by managed service providers and internal IT teams. Ferrule is an unofficial Android client that signs in to your own ITFlow server.
