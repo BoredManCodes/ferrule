@@ -1,14 +1,12 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:geocoding/geocoding.dart' as geo;
 import 'package:geolocator/geolocator.dart';
 
-/// Google Maps Platform key used for the Distance Matrix and reverse-geocoding
-/// REST calls. Same key as the Jim2 TPW app — override at build time with
-/// `--dart-define=GOOGLE_MAPS_API_KEY=...` if a different key is desired.
-const String googleMapsApiKey = String.fromEnvironment(
-  'GOOGLE_MAPS_API_KEY',
-  defaultValue: 'AIzaSyDCzI-zTH4NUmddtAIP5yAdNOsq9GbYcL0',
-);
+/// Google Maps Platform key for looking up addresses and driving distance.
+/// Set with `--dart-define-from-file=secrets.json`. Without it the app uses the
+/// phone's own address lookup and straight-line distance.
+const String googleMapsApiKey = String.fromEnvironment('GOOGLE_MAPS_API_KEY');
 
 class LocationUnavailable implements Exception {
   final String message;
@@ -32,7 +30,31 @@ class LocationFix {
 
 class LocationService {
   final Dio _dio;
-  LocationService({Dio? dio}) : _dio = dio ?? Dio();
+  final String _mapsKey;
+  LocationService({Dio? dio, String mapsKey = googleMapsApiKey})
+      : _dio = dio ?? Dio(),
+        _mapsKey = mapsKey;
+
+  static const _identity = MethodChannel('ferrule/app_identity');
+
+  /// The key is locked to this app, so each request says which app it is.
+  /// [fields] picks what Google sends back.
+  Future<Options> _google(String fields) async {
+    Map<String, String>? app;
+    try {
+      app = await _identity.invokeMapMethod<String, String>('get');
+    } catch (_) {/* not Android */}
+    return Options(
+      responseType: ResponseType.json,
+      validateStatus: (s) => s != null && s < 500,
+      headers: {
+        'X-Goog-Api-Key': _mapsKey,
+        'X-Goog-FieldMask': fields,
+        'X-Android-Package': ?app?['package'],
+        'X-Android-Cert': ?app?['sha1'],
+      },
+    );
+  }
 
   /// Requests permissions if needed and returns a single high-accuracy fix.
   /// Throws [LocationUnavailable] if services are off or permission denied.
@@ -80,29 +102,17 @@ class LocationService {
       }
     } catch (_) {/* fall through to Google */}
 
-    try {
-      final resp = await _dio.get(
-        'https://maps.googleapis.com/maps/api/geocode/json',
-        queryParameters: {
-          'latlng': '$lat,$lng',
-          'key': googleMapsApiKey,
-        },
-        options: Options(
-          responseType: ResponseType.json,
-          validateStatus: (s) => s != null && s < 500,
-        ),
-      );
-      final data = resp.data;
-      if (data is Map && data['status'] == 'OK') {
-        final results = data['results'];
-        if (results is List && results.isNotEmpty) {
-          final first = results.first;
-          if (first is Map && first['formatted_address'] is String) {
-            return first['formatted_address'] as String;
-          }
+    if (_mapsKey.isNotEmpty) {
+      try {
+        final resp = await _dio.get(
+          'https://geocode.googleapis.com/v4/geocode/location/$lat,$lng',
+          options: await _google('results.formattedAddress'),
+        );
+        if (resp.data case {'results': [{'formattedAddress': String address}, ...]}) {
+          return address;
         }
-      }
-    } catch (_) {/* keep falling */}
+      } catch (_) {/* keep falling */}
+    }
 
     return '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
   }
@@ -118,44 +128,36 @@ class LocationService {
     return parts.join(', ');
   }
 
-  /// Driving distance in km between two points. Calls Google Distance Matrix
-  /// first; falls back to a straight-line Haversine if the API is unavailable
-  /// or returns a non-OK status. Always returns a non-negative value.
+  /// Driving distance in km between two points. Calls Google Routes
+  /// first; falls back to a straight-line Haversine if Google
+  /// gives no route. Always returns a non-negative value.
   Future<double> drivingDistanceKm({
     required double startLat,
     required double startLng,
     required double endLat,
     required double endLng,
   }) async {
-    try {
-      final resp = await _dio.get(
-        'https://maps.googleapis.com/maps/api/distancematrix/json',
-        queryParameters: {
-          'origins': '$startLat,$startLng',
-          'destinations': '$endLat,$endLng',
-          'units': 'metric',
-          'key': googleMapsApiKey,
-        },
-        options: Options(
-          responseType: ResponseType.json,
-          validateStatus: (s) => s != null && s < 500,
-        ),
-      );
-      final data = resp.data;
-      if (data is Map && data['status'] == 'OK') {
-        final rows = data['rows'];
-        if (rows is List && rows.isNotEmpty) {
-          final elements = rows.first is Map ? rows.first['elements'] : null;
-          if (elements is List && elements.isNotEmpty) {
-            final first = elements.first;
-            if (first is Map && first['status'] == 'OK') {
-              final meters = first['distance']?['value'];
-              if (meters is num) return meters / 1000.0;
-            }
-          }
+    if (_mapsKey.isNotEmpty) {
+      Map<String, Object> point(double lat, double lng) => {
+            'location': {
+              'latLng': {'latitude': lat, 'longitude': lng},
+            },
+          };
+      try {
+        final resp = await _dio.post(
+          'https://routes.googleapis.com/directions/v2:computeRoutes',
+          data: {
+            'origin': point(startLat, startLng),
+            'destination': point(endLat, endLng),
+            'travelMode': 'DRIVE',
+          },
+          options: await _google('routes.distanceMeters'),
+        );
+        if (resp.data case {'routes': [{'distanceMeters': num meters}, ...]}) {
+          return meters / 1000.0;
         }
-      }
-    } catch (_) {/* fall through to haversine */}
+      } catch (_) {/* fall through to haversine */}
+    }
 
     final meters =
         Geolocator.distanceBetween(startLat, startLng, endLat, endLng);

@@ -210,6 +210,7 @@ class _AssetFormScreenState extends ConsumerState<AssetFormScreen> {
                       ),
                       items: [
                         for (final c in list)
+                          if (!c.archived || c.id == _clientId)
                           DropdownMenuItem(
                             value: c.id,
                             child: Text(

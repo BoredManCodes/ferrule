@@ -152,7 +152,7 @@ class _ClientBody extends ConsumerWidget {
     final ticketsAsync = ref.watch(ticketsProvider);
 
     final contacts = contactsAsync.value
-            ?.where((c) => c.clientId == client.id)
+            ?.where((c) => c.clientId == client.id && !c.archived)
             .toList() ??
         const <Contact>[];
     final primaryContact = contacts.firstWhereOrNull((c) => c.primary);
@@ -162,7 +162,10 @@ class _ClientBody extends ConsumerWidget {
     final tickets = ticketsAsync.value
         ?.where((t) => t.clientId == client.id)
         .toList();
-    final clientAssets = ref.watch(clientAssetsProvider(client.id)).value;
+    final clientAssets = ref
+        .watch(clientAssetsProvider(client.id))
+        .value
+        ?.where((a) => !a.archived);
     final openTickets = tickets?.where((t) => !t.isResolved).length;
     final closedTickets = tickets?.where((t) => t.isResolved).length;
 

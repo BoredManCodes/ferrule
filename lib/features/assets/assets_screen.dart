@@ -19,6 +19,7 @@ class AssetsScreen extends ConsumerStatefulWidget {
 class _AssetsScreenState extends ConsumerState<AssetsScreen> {
   String _search = '';
   String? _typeFilter;
+  bool _showArchived = false;
 
   void _reload() {
     ref.invalidate(assetsProvider);
@@ -86,6 +87,14 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               scrollDirection: Axis.horizontal,
               children: [
+                if (_showArchived ||
+                    (async.value?.any((a) => a.archived) ?? false)) ...[
+                  ShowArchivedChip(
+                    selected: _showArchived,
+                    onSelected: (v) => setState(() => _showArchived = v),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 FilterChip(
                   label: const Text('All'),
                   selected: _typeFilter == null,
@@ -129,6 +138,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
               data: (assets) {
                 final filtered = assets.where((a) {
                   if (cid != null && a.clientId != cid) return false;
+                  if (!_showArchived && a.archived) return false;
                   if (_typeFilter != null && a.type != _typeFilter) return false;
                   if (_search.isEmpty) return true;
                   final hay =
@@ -167,7 +177,9 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                           if (a.ip != null) a.ip!,
                           if (a.status != null) a.status!,
                         ].join(' • ')),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: a.archived
+                            ? const ArchivedBadge()
+                            : const Icon(Icons.chevron_right),
                       );
                     },
                   ),

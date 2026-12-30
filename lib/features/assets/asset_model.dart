@@ -76,6 +76,8 @@ class Asset {
         raw: r,
       );
 
+  bool get archived => toDate(raw['asset_archived_at']) != null;
+
   static const types = [
     'Desktop',
     'Laptop',

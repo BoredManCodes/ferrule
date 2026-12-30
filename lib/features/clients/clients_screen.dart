@@ -46,8 +46,9 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
-                FilterChip(
-                  label: const Text('Show archived'),
+                if (_showArchived ||
+                    (async.value?.any((c) => c.archived) ?? false))
+                  ShowArchivedChip(
                   selected: _showArchived,
                   onSelected: (v) => setState(() => _showArchived = v),
                 ),
@@ -103,12 +104,7 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
                           if (c.email != null) c.email!,
                         ].join(' • ')),
                         trailing: c.archived
-                            ? const Chip(
-                                label: Text('Archived',
-                                    style: TextStyle(fontSize: 11)),
-                                padding: EdgeInsets.zero,
-                                visualDensity: VisualDensity.compact,
-                              )
+                            ? const ArchivedBadge()
                             : const Icon(Icons.chevron_right),
                       );
                     },

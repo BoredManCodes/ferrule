@@ -517,6 +517,9 @@ class _SearchListState extends ConsumerState<_SearchList> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(_listProvider(widget.module));
+    bool archived(Map<String, dynamic> r) =>
+        widget.archivedField != null &&
+        toDate(r[widget.archivedField!]) != null;
     return Scaffold(
       floatingActionButton: widget.floatingActionButton,
       appBar: AppBar(
@@ -541,12 +544,11 @@ class _SearchListState extends ConsumerState<_SearchList> {
               onChanged: (v) => setState(() => _q = v.toLowerCase()),
             ),
           ),
-          if (widget.archivedField != null)
+          if (_showArchived || (async.value?.any(archived) ?? false))
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: Row(children: [
-                FilterChip(
-                  label: const Text('Show archived'),
+                ShowArchivedChip(
                   selected: _showArchived,
                   onSelected: (v) => setState(() => _showArchived = v),
                 ),
@@ -562,9 +564,7 @@ class _SearchListState extends ConsumerState<_SearchList> {
               ),
               data: (rows) {
                 var filtered = rows.where((r) {
-                  if (widget.archivedField != null && !_showArchived) {
-                    if (toDate(r[widget.archivedField!]) != null) return false;
-                  }
+                  if (!_showArchived && archived(r)) return false;
                   if (_q.isEmpty) return true;
                   return widget.searchHaystack(r).toLowerCase().contains(_q);
                 }).toList();
@@ -579,7 +579,17 @@ class _SearchListState extends ConsumerState<_SearchList> {
                   child: ListView.separated(
                     itemCount: filtered.length,
                     separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (c, i) => widget.buildItem(c, filtered[i]),
+                    itemBuilder: (c, i) {
+                      final item = widget.buildItem(c, filtered[i]);
+                      if (!archived(filtered[i])) return item;
+                      return Row(children: [
+                        Expanded(child: item),
+                        const Padding(
+                          padding: EdgeInsets.only(right: 12),
+                          child: ArchivedBadge(),
+                        ),
+                      ]);
+                    },
                   ),
                 );
               },
@@ -1378,11 +1388,13 @@ class _VendorRelations extends ConsumerWidget {
     final softwareAsync = ref.watch(_listProvider('software'));
 
     final contacts = contactsAsync.value
-            ?.where((c) => c.vendorId == vendorId)
+            ?.where((c) => c.vendorId == vendorId && !c.archived)
             .toList() ??
         const <Contact>[];
     final software = softwareAsync.value
-            ?.where((r) => toInt(r['software_vendor_id']) == vendorId)
+            ?.where((r) =>
+                toInt(r['software_vendor_id']) == vendorId &&
+                toDate(r['software_archived_at']) == null)
             .toList() ??
         const <Map<String, dynamic>>[];
 

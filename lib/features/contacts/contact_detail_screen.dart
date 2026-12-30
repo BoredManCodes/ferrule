@@ -68,11 +68,11 @@ class _Body extends ConsumerWidget {
     final ticketsAsync = ref.watch(ticketsProvider);
 
     final assets = assetsAsync.value
-            ?.where((a) => a.contactId == contact.id)
+            ?.where((a) => a.contactId == contact.id && !a.archived)
             .toList() ??
         const <Asset>[];
     final credentials = credentialsAsync.value?.items
-            .where((c) => c.contactId == contact.id)
+            .where((c) => c.contactId == contact.id && !c.archived)
             .toList() ??
         const <Credential>[];
     final tickets = ticketsAsync.value

@@ -181,6 +181,7 @@ class _EditTicketScreenState extends ConsumerState<EditTicketScreen> {
                       ),
                       items: [
                         for (final c in list)
+                          if (!c.archived || c.id == _clientId)
                           DropdownMenuItem(
                             value: c.id,
                             child: Text(

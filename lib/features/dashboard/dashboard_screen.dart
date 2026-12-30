@@ -89,7 +89,8 @@ class DashboardScreen extends ConsumerWidget {
                   title: 'Assets',
                   icon: Icons.devices_other_outlined,
                   value: assets.whenOrNull(
-                          data: (a) => a.length.toString()) ??
+                          data: (a) =>
+                              a.where((x) => !x.archived).length.toString()) ??
                       '…',
                   onTap: () => context.go('/assets'),
                   color: Colors.blue,
@@ -98,7 +99,10 @@ class DashboardScreen extends ConsumerWidget {
                   title: 'Credentials',
                   icon: Icons.vpn_key_outlined,
                   value: credentials.whenOrNull(
-                          data: (s) => s.items.length.toString()) ??
+                          data: (s) => s.items
+                              .where((x) => !x.archived)
+                              .length
+                              .toString()) ??
                       '…',
                   onTap: () => context.go('/credentials'),
                   color: Colors.purple,

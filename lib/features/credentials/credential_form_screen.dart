@@ -225,6 +225,7 @@ class _CredentialFormScreenState extends ConsumerState<CredentialFormScreen> {
                       ),
                       items: [
                         for (final c in list)
+                          if (!c.archived || c.id == _clientId)
                           DropdownMenuItem(
                             value: c.id,
                             child: Text(

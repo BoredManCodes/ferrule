@@ -162,3 +162,31 @@ class KeyValueTile extends StatelessWidget {
     );
   }
 }
+
+/// Turns archived records on in a list. Every list hides them until asked, and
+/// only offers this when there are some.
+class ShowArchivedChip extends StatelessWidget {
+  final bool selected;
+  final ValueChanged<bool> onSelected;
+  const ShowArchivedChip(
+      {super.key, required this.selected, required this.onSelected});
+
+  @override
+  Widget build(BuildContext context) => FilterChip(
+        label: const Text('Show archived'),
+        selected: selected,
+        onSelected: onSelected,
+      );
+}
+
+/// Marks an archived record in a list.
+class ArchivedBadge extends StatelessWidget {
+  const ArchivedBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Chip(
+        label: Text('Archived', style: TextStyle(fontSize: 11)),
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.compact,
+      );
+}

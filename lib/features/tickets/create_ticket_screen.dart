@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/widgets/ai_reword_button.dart';
+import '../clients/client_model.dart';
 import '../clients/client_repository.dart';
 import '../contacts/contact_repository.dart';
 import 'ticket_repository.dart';
@@ -72,7 +73,10 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
 
   Widget _clientPicker() {
     final clients = ref.watch(clientsProvider);
-    final list = clients.value ?? const [];
+    final list = [
+      for (final c in clients.value ?? const <Client>[])
+        if (!c.archived || c.id == _clientId) c,
+    ];
     return DropdownButtonFormField<int>(
       key: ValueKey('clients-${list.length}'),
       initialValue: list.any((c) => c.id == _clientId) ? _clientId : null,
@@ -101,7 +105,11 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
     final all = ref.watch(contactsProvider).value ?? const [];
     final list = _clientId == null
         ? const []
-        : all.where((c) => c.clientId == _clientId).toList();
+        : all
+            .where((c) =>
+                c.clientId == _clientId &&
+                (!c.archived || c.id == _contactId))
+            .toList();
     return DropdownButtonFormField<int>(
       key: ValueKey('contacts-$_clientId-${list.length}'),
       initialValue: list.any((c) => c.id == _contactId) ? _contactId : null,

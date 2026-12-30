@@ -37,6 +37,8 @@ class Credential {
     this.raw = const {},
   });
 
+  bool get archived => toDate(raw['credential_archived_at']) != null;
+
   factory Credential.fromRow(Map<String, dynamic> r) => Credential(
         id: toInt(r['credential_id']) ?? 0,
         name: str(r['credential_name']),

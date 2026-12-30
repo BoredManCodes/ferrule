@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.15 - 2026-12-31
+
+- Archived records are now hidden in every list, in the Home and client counts, and when picking a client or contact.
+- Lists with archived records have a Show archived switch, and archived ones are marked.
+- GPS trips use Google's newer address and distance services, with a key that only works in Ferrule.
+
 ## 1.2.14 - 2026-12-30
 
 - Ferrule can now share anonymous usage counts, such as which screens and features get used. It's off unless you turn it on, separate from crash reports, and has its own switch in Settings, Privacy.

@@ -14,6 +14,7 @@ class ContactsScreen extends ConsumerStatefulWidget {
 
 class _ContactsScreenState extends ConsumerState<ContactsScreen> {
   String _search = '';
+  bool _showArchived = false;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +33,17 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               onChanged: (v) => setState(() => _search = v.toLowerCase()),
             ),
           ),
+          if (_showArchived || (async.value?.any((c) => c.archived) ?? false))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ShowArchivedChip(
+                  selected: _showArchived,
+                  onSelected: (v) => setState(() => _showArchived = v),
+                ),
+              ),
+            ),
           const SizedBox(height: 8),
           Expanded(
             child: async.when(
@@ -40,7 +52,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                   error: e, onRetry: () => ref.invalidate(contactsProvider)),
               data: (list) {
                 final filtered = list.where((c) {
-                  if (c.archived) return false;
+                  if (!_showArchived && c.archived) return false;
                   if (_search.isEmpty) return true;
                   final hay =
                       '${c.name ?? ''} ${c.email ?? ''} ${c.title ?? ''}'
@@ -75,7 +87,9 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                         if (c.title != null) c.title!,
                         if (c.email != null) c.email!,
                       ].join(' • ')),
-                      trailing: c.primary
+                      trailing: c.archived
+                          ? const ArchivedBadge()
+                          : c.primary
                           ? const Icon(Icons.star, size: 18)
                           : const Icon(Icons.chevron_right),
                     );

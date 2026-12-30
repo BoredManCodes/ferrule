@@ -88,12 +88,12 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
               onChanged: (v) => setState(() => _q = v.toLowerCase()),
             ),
           ),
-          Padding(
+          if (_showArchived || (files.value?.any((f) => f.archived) ?? false))
+            Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: FilterChip(
-                label: const Text('Show archived'),
+              child: ShowArchivedChip(
                 selected: _showArchived,
                 onSelected: (v) => setState(() => _showArchived = v),
               ),
@@ -139,7 +139,9 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
                           if (f.createdAt != null)
                             DateFormat('d MMM yyyy').format(f.createdAt!),
                         ].join(' • ')),
-                        trailing: const Icon(Icons.download_outlined),
+                        trailing: f.archived
+                            ? const ArchivedBadge()
+                            : const Icon(Icons.download_outlined),
                         onTap: () => saveOrShare(context,
                             name: f.name,
                             load: () =>

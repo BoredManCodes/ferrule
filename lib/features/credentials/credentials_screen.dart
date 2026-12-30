@@ -19,6 +19,7 @@ class CredentialsScreen extends ConsumerStatefulWidget {
 class _CredentialsScreenState extends ConsumerState<CredentialsScreen> {
   String _search = '';
   bool _favoritesOnly = false;
+  bool _showArchived = false;
 
   AsyncNotifierProvider<CredentialsListNotifier, CredentialsListState>
       get _list => widget.clientId == null
@@ -80,6 +81,16 @@ class _CredentialsScreenState extends ConsumerState<CredentialsScreen> {
                         onSelected: (v) =>
                             setState(() => _favoritesOnly = v),
                       ),
+                      if (_showArchived ||
+                          (async.value?.items.any((c) => c.archived) ??
+                              false)) ...[
+                        const SizedBox(width: 8),
+                        ShowArchivedChip(
+                          selected: _showArchived,
+                          onSelected: (v) =>
+                              setState(() => _showArchived = v),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -106,6 +117,7 @@ class _CredentialsScreenState extends ConsumerState<CredentialsScreen> {
                     data: (s) {
                       final filtered = s.items.where((c) {
                         if (cid != null && c.clientId != cid) return false;
+                        if (!_showArchived && c.archived) return false;
                         if (_favoritesOnly && !c.favorite) return false;
                         if (_search.isEmpty) return true;
                         final hay =
@@ -146,7 +158,12 @@ class _CredentialsScreenState extends ConsumerState<CredentialsScreen> {
                                 return _LoadMoreFooter(
                                     state: s,
                                     list: _list,
-                                    shown: cid == null ? null : filtered.length);
+                                    shown: cid == null
+                                        ? s.items
+                                            .where((c) =>
+                                                _showArchived || !c.archived)
+                                            .length
+                                        : filtered.length);
                               }
                               final c = filtered[i];
                               return ListTile(
@@ -169,7 +186,9 @@ class _CredentialsScreenState extends ConsumerState<CredentialsScreen> {
                                   if (c.username != null) c.username!,
                                   if (c.uri != null) c.uri!,
                                 ].join(' • ')),
-                                trailing: c.favorite
+                                trailing: c.archived
+                                    ? const ArchivedBadge()
+                                    : c.favorite
                                     ? const Icon(Icons.star, size: 18)
                                     : const Icon(Icons.chevron_right),
                               );

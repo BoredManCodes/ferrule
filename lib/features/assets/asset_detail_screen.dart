@@ -304,7 +304,7 @@ class _RelatedCredentialsSection extends ConsumerWidget {
     final async = ref.watch(credentialsListProvider);
     final loading = async.isLoading;
     final List<Credential> creds = async.value?.items
-            .where((c) => c.assetId == assetId)
+            .where((c) => c.assetId == assetId && !c.archived)
             .toList() ??
         const <Credential>[];
     if (!loading && creds.isEmpty) return const SizedBox.shrink();

@@ -11,9 +11,6 @@
         android:label="Ferrule"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
-        <meta-data
-            android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyDCzI-zTH4NUmddtAIP5yAdNOsq9GbYcL0"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"
