@@ -3,9 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/settings/ui_prefs.dart';
+import '../feedback/feedback.dart';
 import '../timer/timer_banner.dart';
 
 const _more = NavDest('/more', Icons.apps_outlined, Icons.apps, 'More');
+
+/// On every page. Opens a form rather than a page of its own.
+const _feedback = NavDest(
+    '/feedback', Icons.feedback_outlined, Icons.feedback, 'Feedback');
 
 class AppShell extends ConsumerWidget {
   final Widget child;
@@ -24,7 +29,16 @@ class AppShell extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) => RepaintBoundary(
+        key: feedbackBoundary,
+        child: _scaffold(context, ref),
+      );
+
+  void _open(BuildContext context, NavDest d) =>
+      d == _feedback ? openFeedback(context) : context.go(d.path);
+
+  Widget _scaffold(BuildContext context, WidgetRef ref) {
+    final feedback = ref.watch(feedbackUrlProvider).isNotEmpty;
     final prefs = ref.watch(uiPrefsProvider).value ?? const UiPrefs();
     final location = GoRouterState.of(context).uri.path;
     final isWide = MediaQuery.of(context).size.width >= 720;
@@ -35,7 +49,7 @@ class AppShell extends ConsumerWidget {
           children: [
             LayoutBuilder(
               builder: (context, box) =>
-                  _rail(context, box.maxHeight, prefs, location),
+                  _rail(context, box.maxHeight, prefs, location, feedback),
             ),
             // Starts below the status bar, or it cuts through the date on iPad.
             Padding(
@@ -57,6 +71,7 @@ class AppShell extends ConsumerWidget {
     }
 
     final dests = [...prefs.barDests, _more];
+    final shown = [...dests, if (feedback) _feedback];
     return Scaffold(
       body: Column(
         children: [
@@ -66,9 +81,9 @@ class AppShell extends ConsumerWidget {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _indexFor(location, dests),
-        onDestinationSelected: (i) => context.go(dests[i].path),
+        onDestinationSelected: (i) => _open(context, shown[i]),
         destinations: [
-          for (final d in dests)
+          for (final d in shown)
             NavigationDestination(
               icon: Icon(d.icon),
               selectedIcon: Icon(d.selectedIcon),
@@ -81,28 +96,31 @@ class AppShell extends ConsumerWidget {
 
   /// The side bar on tablets. It has room to spare, so items from More fill
   /// it up. A short window scrolls instead.
-  Widget _rail(
-      BuildContext context, double height, UiPrefs prefs, String location) {
+  Widget _rail(BuildContext context, double height, UiPrefs prefs,
+      String location, bool feedback) {
     final media = MediaQuery.of(context);
     // Icon, label and gaps, as NavigationRail lays them out.
     final itemHeight = 48 + media.textScaler.scale(16);
     final room = height - media.padding.vertical - 16;
-    final extra = (room / itemHeight).floor() - prefs.barDests.length - 1;
+    final extra = (room / itemHeight).floor() -
+        prefs.barDests.length -
+        (feedback ? 2 : 1);
     final dests = [
       ...prefs.barDests,
       ...prefs.moreDests.take(extra < 0 ? 0 : extra),
       _more,
     ];
+    final shown = [...dests, if (feedback) _feedback];
     return SingleChildScrollView(
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: height),
         child: IntrinsicHeight(
           child: NavigationRail(
             selectedIndex: _indexFor(location, dests),
-            onDestinationSelected: (i) => context.go(dests[i].path),
+            onDestinationSelected: (i) => _open(context, shown[i]),
             labelType: NavigationRailLabelType.all,
             destinations: [
-              for (final d in dests)
+              for (final d in shown)
                 NavigationRailDestination(
                   icon: Icon(d.icon),
                   selectedIcon: Icon(d.selectedIcon),

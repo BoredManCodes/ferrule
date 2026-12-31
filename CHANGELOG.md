@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.17 - 2026-12-31
+
+- Home shows ITFlow's own dashboard when you're signed in with a login.
+- Filter lists by status, type, client, expiry or overdue invoices.
+- Edit clients, and call or email them from their page.
+- Lock the vault separately from the app.
+- Send feedback from any page, with a screenshot if you like.
+- Tablets: smaller Home cards and more in the side bar.
+- The accent colour is picked up without tapping re-detect.
+
 ## 1.2.16 - 2026-12-31
 
 - On tablets, the side bar now fills with items from More instead of showing only four. It follows your order in Settings, Navigation.

@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-31_
 
-Ferrule is an unofficial client for [ITFlow](https://itflow.org). It runs on your own device and talks to the ITFlow instance you point it at. There is no Ferrule account, and your ITFlow data never goes to the developer. The developer runs one small server, which receives anonymous usage counts from people who turn them on. They are off by default.
+Ferrule is an unofficial client for [ITFlow](https://itflow.org). It runs on your own device and talks to the ITFlow instance you point it at. There is no Ferrule account, and the app never sends your ITFlow data to the developer by itself. The developer runs one small server. It receives anonymous usage counts from people who turn them on, which are off by default, and the feedback you choose to send.
 
 ## What Ferrule stores on your device
 
@@ -28,7 +28,7 @@ Removing the app deletes all of the above from your device. Tapping **Sign out**
 - **To Stripe** — only if you tap the optional "Support development" button, which opens Stripe's hosted donation page in your browser. Ferrule itself does not see any payment information.
 - **To Google Play** — on Android, the app asks the Google Play app on your phone if a newer version of Ferrule is available, when it opens and at most once an hour after that. Google Play does the check and the update. Ferrule sends no ITFlow data or credentials with it.
 - **To Sentry (sentry.io)** — only if you opt in to **Send crash reports** in Settings. Reports include stack traces, OS version, and app version. The Sentry SDK is configured with `sendDefaultPii = false`, meaning the SDK will not attach IP addresses, usernames, or other personal identifiers it would otherwise capture by default. Ferrule does not deliberately add personal information, ITFlow data, API keys, or credentials to crash reports. Crash reporting is **off by default** and can be toggled at any time in Settings → Privacy.
-- **To the developer's usage server (ferrule-usage.bordertechsolutions.com.au)**: only if you turn on **Share anonymous usage counts**. See the next section.
+- **To the developer's usage server (ferrule-usage.bordertechsolutions.com.au)**: only if you turn on **Share anonymous usage counts**, or when you send feedback. See the next two sections.
 - **To GitHub**: opening the privacy policy in the app fetches the current version of this page.
 
 That is the complete list. Ferrule does not contact any other servers and does not include advertising or third-party analytics SDKs.
@@ -50,6 +50,17 @@ The server stores the ID with the day, app version and platform. Screens, featur
 The counts are used to decide what to fix and improve. They are not sold or shared.
 
 Both sides are public: [the code in the app](https://github.com/BoredManCodes/ferrule/blob/main/lib/core/usage/usage.dart) and [the code on the server](https://github.com/BoredManCodes/ferrule/tree/main/server/usage).
+
+## Feedback
+
+Nothing is sent until you fill in the feedback form and tap **Send**. What goes to the developer's server is:
+
+- **What you wrote** and what you said it was about.
+- **The kind of page you were on**, such as `/tickets/:id`, without the record's number, plus the app version and platform.
+- **A screenshot**, only if you attach one. It can show anything that was on the page, including client details, so check it first. You can draw over it to black things out; what you cover is not in the picture that gets sent. Ferrule takes a picture of the page when you open the form and keeps it in memory until you close the form. It does not do this in the vault.
+- **Your ITFlow forum username or email address**, only if you ask for a reply. It is used to reply to you about that feedback.
+
+Feedback does not carry the random ID used for usage counts. Your IP address reaches the server, as with any internet request, but is not logged or stored. Feedback is stored on the developer's server until the developer deletes it, and is not sold or shared. To have yours deleted sooner, ask through the contact link below.
 
 ## Biometric / device unlock
 

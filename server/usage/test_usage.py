@@ -1,5 +1,9 @@
+import base64
+import http.client
+import json
 import os
 import tempfile
+import threading
 import unittest
 from datetime import date
 
@@ -59,6 +63,67 @@ class UsageTest(unittest.TestCase):
         page = usage.dashboard(self.db)
         self.assertIn("ticketReply", page)
         self.assertIn("theme:dark", page)
+
+    def note(self, **kw):
+        return {"kind": "bug", "message": "It broke", "page": "/tickets/:id",
+                "version": "1.2.17", "platform": "ios", **kw}
+
+    def test_feedback_is_kept_and_sorted(self):
+        shot = base64.b64encode(usage.PNG + b"x").decode()
+        self.assertTrue(usage.add_feedback(self.db, self.note(kind="idea", message="More <b>")))
+        self.assertTrue(usage.add_feedback(self.db, self.note(
+            screenshot=shot, contact_kind="email", contact="a@example.com")))
+        page = usage.feedback_page(self.db)
+        self.assertLess(page.index("<h2>Bugs"), page.index("<h2>Ideas"))
+        self.assertIn("More &lt;b&gt;", page)
+        self.assertIn("a@example.com", page)
+        self.assertEqual(page.count("<img"), 1)
+        self.assertNotIn("It broke", usage.feedback_page(self.db, "idea"))
+        self.assertIn("Feedback, 2 open", usage.dashboard(self.db))
+
+    def test_feedback_refuses_what_the_app_would_not_send(self):
+        bad = [None, [], {}, self.note(kind="x"), self.note(message=" "), self.note(message="x" * 5001),
+               self.note(page="/a b"), self.note(platform="toaster"), self.note(version="x"),
+               self.note(contact_kind="fax", contact="1"), self.note(contact_kind="email", contact=""),
+               self.note(screenshot="!!"), self.note(screenshot=5),
+               self.note(screenshot=base64.b64encode(b"<svg>").decode()),
+               self.note(kind=[]), self.note(platform={}), self.note(contact_kind=[])]
+        for b in bad:
+            self.assertFalse(usage.add_feedback(self.db, b), b)
+        self.assertEqual(self.one("SELECT COUNT(*) FROM feedback")[0], 0)
+
+    def test_feedback_stops_when_full(self):
+        for _ in range(usage.MAX_FEEDBACK_PER_DAY):
+            usage.add_feedback(self.db, self.note())
+        self.assertIsNone(usage.add_feedback(self.db, self.note()))
+
+    def test_feedback_over_http(self):
+        server = usage.ThreadingHTTPServer(("127.0.0.1", 0), usage.Handler)
+        server.db = self.db
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+        def ask(method, path, body=None, headers={}):
+            c = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+            c.request(method, path, body, headers)
+            r = c.getresponse()
+            out = r.status, r.getheader("Content-Type"), r.read()
+            c.close()
+            return out
+        shot = base64.b64encode(usage.PNG + b"x" * 100_000).decode()
+        self.assertEqual(ask("POST", "/v1/feedback", json.dumps(self.note(screenshot=shot)))[0], 204)
+        self.assertEqual(ask("POST", "/v1/usage", "x" * 40_000)[0], 413)
+        self.assertEqual(ask("GET", "/feedback/1.png")[:2], (200, "image/png"))
+        self.assertEqual(ask("GET", "/feedback/2.png")[0], 404)
+        self.assertEqual(ask("POST", "/feedback/1/delete")[0], 403)
+        self.assertEqual(ask("POST", "/feedback/1/done", headers={"Sec-Fetch-Site": "cross-site"})[0], 403)
+        mine = {"Sec-Fetch-Site": "same-origin"}
+        self.assertEqual(ask("POST", "/feedback/1/done", headers=mine)[0], 303)
+        self.assertNotIn(b"It broke", ask("GET", "/feedback")[2])
+        self.assertIn(b"It broke", ask("GET", "/feedback?done=1")[2])
+        self.assertEqual(ask("POST", "/feedback/1/delete", headers=mine)[0], 303)
+        self.assertEqual(self.one("SELECT COUNT(*) FROM feedback")[0], 0)
 
 
 if __name__ == "__main__":

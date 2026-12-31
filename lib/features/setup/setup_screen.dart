@@ -17,6 +17,7 @@ import '../../core/auth/api_key_provisioning.dart';
 import '../../core/auth/certificate_dialog.dart';
 import '../../core/storage/secure_store.dart';
 import '../../core/usage/usage.dart';
+import '../feedback/feedback.dart';
 
 /// How this device gets its API key.
 enum _Mode { admin, code, key }
@@ -223,6 +224,15 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         if (!didPop) setState(() => _mode = null);
       },
       child: Scaffold(
+        bottomNavigationBar: ref.watch(feedbackUrlProvider).isEmpty
+            ? null
+            : SafeArea(
+                child: TextButton.icon(
+                  onPressed: () => openFeedback(context),
+                  icon: const Icon(Icons.feedback_outlined),
+                  label: const Text('Send feedback'),
+                ),
+              ),
         body: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
