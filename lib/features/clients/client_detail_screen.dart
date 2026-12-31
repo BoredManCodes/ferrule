@@ -12,6 +12,7 @@ import '../contacts/contact_repository.dart';
 import '../tickets/ticket_repository.dart';
 import 'client_model.dart';
 import 'client_repository.dart';
+import 'contact_buttons.dart';
 import '../banners/agent_banners.dart';
 
 class ClientDetailScreen extends ConsumerWidget {
@@ -25,6 +26,12 @@ class ClientDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(async.value?.name ?? 'Client'),
         actions: [
+          if (async.value != null)
+            IconButton(
+              tooltip: 'Edit',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => context.push('/clients/$id/edit'),
+            ),
           if (async.value != null && !async.value!.archived)
             IconButton(
               tooltip: 'Archive',
@@ -156,6 +163,11 @@ class _ClientBody extends ConsumerWidget {
             .toList() ??
         const <Contact>[];
     final primaryContact = contacts.firstWhereOrNull((c) => c.primary);
+    // The primary contact first.
+    final people = [
+      ?primaryContact,
+      ...contacts.where((c) => c != primaryContact),
+    ];
     final primaryLocation = locationsAsync.value
         ?.firstWhereOrNull((r) => toBool(r['location_primary']));
 
@@ -186,6 +198,27 @@ class _ClientBody extends ConsumerWidget {
             child: AgentBannerStrip(clientId: client.id),
           ),
           _Header(client: client),
+          ContactButtons(
+            phones: [
+              for (final c in people) ...[
+                if (c.mobile != null)
+                  (label: '${c.name ?? 'Contact'}, mobile', value: c.mobile!),
+                if (c.phone != null)
+                  (label: c.name ?? 'Contact', value: c.phone!),
+              ],
+              for (final r in locationsAsync.value ?? const [])
+                if (str(r['location_phone']) != null)
+                  (
+                    label: str(r['location_name']) ?? 'Location',
+                    value: str(r['location_phone'])!
+                  ),
+            ],
+            emails: [
+              for (final c in people)
+                if (c.email != null)
+                  (label: c.name ?? 'Contact', value: c.email!),
+            ],
+          ),
           if (primaryLocation != null) ...[
             const SectionHeader('Primary Location'),
             _LocationCard(row: primaryLocation),

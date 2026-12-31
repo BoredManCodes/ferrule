@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/providers.dart';
+import '../../core/list_filters.dart';
 import '../../core/util.dart';
 import '../../core/widgets.dart';
 import '../clients/client_model.dart';
@@ -18,6 +19,7 @@ import '../clients/client_repository.dart';
 import '../contacts/contact_model.dart';
 import '../contacts/contact_repository.dart';
 import '../expenses/expense_repository.dart';
+import '../invoices/invoice_status.dart';
 import '../tickets/ticket_model.dart';
 import '../tickets/ticket_repository.dart';
 
@@ -493,6 +495,10 @@ class _SearchList extends ConsumerStatefulWidget {
   final Comparator<Map<String, dynamic>>? sort;
   final Widget Function(BuildContext, Map<String, dynamic>) buildItem;
   final Widget? floatingActionButton;
+  final List<ListFilter<Map<String, dynamic>>> filters;
+
+  /// The field with the client's id. Adds a Client filter.
+  final String? clientField;
 
   const _SearchList({
     required this.module,
@@ -504,6 +510,8 @@ class _SearchList extends ConsumerStatefulWidget {
     this.archivedField,
     this.sort,
     this.floatingActionButton,
+    this.filters = const [],
+    this.clientField,
   });
 
   @override
@@ -514,9 +522,31 @@ class _SearchListState extends ConsumerState<_SearchList> {
   String _q = '';
   bool _showArchived = false;
 
+  FilterPicks _picks = {};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_fromRoute) return;
+    _fromRoute = true;
+    _picks = filterPicksFromRoute(context);
+  }
+
+  bool _fromRoute = false;
+
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(_listProvider(widget.module));
+    final field = widget.clientField;
+    final clients = field == null
+        ? const <int, String>{}
+        : ref.watch(_namesProvider(_clientNames)).value ?? const {};
+    final filters = [
+      ...widget.filters,
+      if (field != null)
+        ListFilter<Map<String, dynamic>>(
+            'Client', (r) => [clients[toInt(r[field])]]),
+    ];
     bool archived(Map<String, dynamic> r) =>
         widget.archivedField != null &&
         toDate(r[widget.archivedField!]) != null;
@@ -534,15 +564,13 @@ class _SearchListState extends ConsumerState<_SearchList> {
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: TextField(
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                hintText: widget.searchHint,
-              ),
-              onChanged: (v) => setState(() => _q = v.toLowerCase()),
-            ),
+          SearchFilterBar<Map<String, dynamic>>(
+            hint: widget.searchHint,
+            onSearch: (v) => setState(() => _q = v),
+            filters: filters,
+            rows: async.value ?? const [],
+            picks: _picks,
+            onPicks: (v) => setState(() => _picks = v),
           ),
           if (_showArchived || (async.value?.any(archived) ?? false))
             Padding(
@@ -565,6 +593,7 @@ class _SearchListState extends ConsumerState<_SearchList> {
               data: (rows) {
                 var filtered = rows.where((r) {
                   if (!_showArchived && archived(r)) return false;
+                  if (!passesFilters(r, filters, _picks)) return false;
                   if (_q.isEmpty) return true;
                   return widget.searchHaystack(r).toLowerCase().contains(_q);
                 }).toList();
@@ -729,6 +758,7 @@ class DocumentsScreen extends StatelessWidget {
         icon: Icons.description_outlined,
         searchHint: 'Search documents…',
         archivedField: 'document_archived_at',
+        clientField: 'document_client_id',
         sort: (a, b) {
           final av = toDate(a['document_updated_at']) ?? DateTime(0);
           final bv = toDate(b['document_updated_at']) ?? DateTime(0);
@@ -835,6 +865,13 @@ class DomainsScreen extends StatelessWidget {
         icon: Icons.dns_outlined,
         searchHint: 'Search domains…',
         archivedField: 'domain_archived_at',
+        clientField: 'domain_client_id',
+        filters: [
+          ListFilter<Map<String, dynamic>>(
+              'Expiry', (r) => expiryValues(toDate(r['domain_expire'])),
+              order: expiryOrder),
+          ListFilter<Map<String, dynamic>>('Registrar', (r) => [str(r['domain_registrar'])]),
+        ],
         sort: (a, b) => (str(a['domain_name']) ?? '')
             .toLowerCase()
             .compareTo((str(b['domain_name']) ?? '').toLowerCase()),
@@ -965,6 +1002,10 @@ class LocationsScreen extends StatelessWidget {
         icon: Icons.location_on_outlined,
         searchHint: 'Search locations…',
         archivedField: 'location_archived_at',
+        clientField: 'location_client_id',
+        filters: [
+          ListFilter<Map<String, dynamic>>('City', (r) => [str(r['location_city'])]),
+        ],
         searchHaystack: (r) => [
           str(r['location_name']),
           str(r['location_address']),
@@ -1092,6 +1133,7 @@ class NetworksScreen extends StatelessWidget {
         icon: Icons.lan_outlined,
         searchHint: 'Search networks…',
         archivedField: 'network_archived_at',
+        clientField: 'network_client_id',
         searchHaystack: (r) =>
             '${str(r['network_name']) ?? ''} ${str(r['network']) ?? ''} ${str(r['network_description']) ?? ''}',
         buildItem: (c, r) {
@@ -1181,6 +1223,13 @@ class SoftwareScreen extends StatelessWidget {
         icon: Icons.widgets_outlined,
         searchHint: 'Search software…',
         archivedField: 'software_archived_at',
+        clientField: 'software_client_id',
+        filters: [
+          ListFilter<Map<String, dynamic>>(
+              'Expiry', (r) => expiryValues(toDate(r['software_expire'])),
+              order: expiryOrder),
+          ListFilter<Map<String, dynamic>>('Type', (r) => [str(r['software_type'])]),
+        ],
         searchHaystack: (r) =>
             '${str(r['software_name']) ?? ''} ${str(r['software_version']) ?? ''} ${str(r['software_type']) ?? ''}',
         buildItem: (c, r) {
@@ -1503,6 +1552,9 @@ class ProductsScreen extends StatelessWidget {
         icon: Icons.shopping_bag_outlined,
         searchHint: 'Search products…',
         archivedField: 'product_archived_at',
+        filters: [
+          ListFilter<Map<String, dynamic>>('Type', (r) => [str(r['product_type'])]),
+        ],
         searchHaystack: (r) =>
             '${str(r['product_name']) ?? ''} ${str(r['product_code']) ?? ''} ${str(r['product_description']) ?? ''}',
         buildItem: (c, r) {
@@ -1592,6 +1644,14 @@ class InvoicesScreen extends StatelessWidget {
         icon: Icons.receipt_long_outlined,
         searchHint: 'Search invoices…',
         archivedField: 'invoice_archived_at',
+        clientField: 'invoice_client_id',
+        filters: [
+          ListFilter<Map<String, dynamic>>('Status', (r) => [
+                str(r['invoice_status']),
+                if (invoiceUnpaid(r)) 'Unpaid',
+                if (invoiceOverdue(r)) 'Overdue',
+              ], order: const ['Overdue', 'Unpaid', 'Draft']),
+        ],
         sort: (a, b) {
           final av = toDate(a['invoice_date']) ?? DateTime(0);
           final bv = toDate(b['invoice_date']) ?? DateTime(0);
@@ -1607,10 +1667,7 @@ class InvoicesScreen extends StatelessWidget {
           final amount =
               _money(r['invoice_amount'], r['invoice_currency_code']);
           final date = toDate(r['invoice_date']);
-          final due = toDate(r['invoice_due']);
-          final overdue = due != null &&
-              due.isBefore(DateTime.now()) &&
-              (str(r['invoice_status']) ?? '').toLowerCase() != 'paid';
+          final overdue = invoiceOverdue(r);
           return ListTile(
             onTap: () =>
                 c.push('/invoices/${toInt(r['invoice_id']) ?? 0}'),
@@ -2136,6 +2193,10 @@ class QuotesScreen extends StatelessWidget {
         icon: Icons.request_quote_outlined,
         searchHint: 'Search quotes…',
         archivedField: 'quote_archived_at',
+        clientField: 'quote_client_id',
+        filters: [
+          ListFilter<Map<String, dynamic>>('Status', (r) => [str(r['quote_status'])]),
+        ],
         sort: (a, b) {
           final av = toDate(a['quote_date']) ?? DateTime(0);
           final bv = toDate(b['quote_date']) ?? DateTime(0);
@@ -2382,6 +2443,10 @@ class ExpensesScreen extends StatelessWidget {
         icon: Icons.payments_outlined,
         searchHint: 'Search expenses…',
         archivedField: 'expense_archived_at',
+        clientField: 'expense_client_id',
+        filters: [
+          ListFilter<Map<String, dynamic>>('Paid by', (r) => [str(r['expense_payment_method'])]),
+        ],
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => context.push('/expenses/new'),
           icon: const Icon(Icons.add),
@@ -2515,6 +2580,13 @@ class CertificatesScreen extends StatelessWidget {
         icon: Icons.workspace_premium_outlined,
         searchHint: 'Search certificates…',
         archivedField: 'certificate_archived_at',
+        clientField: 'certificate_client_id',
+        filters: [
+          ListFilter<Map<String, dynamic>>(
+              'Expiry', (r) => expiryValues(toDate(r['certificate_expire'])),
+              order: expiryOrder),
+          ListFilter<Map<String, dynamic>>('Issuer', (r) => [str(r['certificate_issued_by'])]),
+        ],
         sort: (a, b) {
           final av = toDate(a['certificate_expire']) ?? DateTime(2100);
           final bv = toDate(b['certificate_expire']) ?? DateTime(2100);

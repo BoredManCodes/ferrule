@@ -8,6 +8,7 @@ import '../features/assets/asset_scan_screen.dart';
 import '../features/assets/assets_screen.dart';
 import '../features/banners/banner_screens.dart';
 import '../features/clients/client_detail_screen.dart';
+import '../features/clients/client_form_screen.dart';
 import '../features/clients/clients_screen.dart';
 import '../features/consent/consent_screen.dart';
 import '../features/contacts/contact_detail_screen.dart';
@@ -43,8 +44,8 @@ import '../features/trips/trip_form_data.dart';
 import '../features/trips/trips_screen.dart';
 import 'api/providers.dart';
 import 'auth/app_lock.dart';
-import 'sentry/sentry_config.dart';
 import 'auth/vault_lock.dart';
+import 'sentry/sentry_config.dart';
 import 'settings/app_settings.dart';
 import 'settings/crash_consent.dart';
 import 'settings/ui_prefs.dart';
@@ -227,6 +228,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: ':id',
                 builder: (_, s) =>
                     ClientDetailScreen(id: int.parse(s.pathParameters['id']!)),
+              ),
+              GoRoute(
+                path: ':id/edit',
+                builder: (_, s) =>
+                    ClientFormScreen(id: int.parse(s.pathParameters['id']!)),
               ),
             ],
           ),

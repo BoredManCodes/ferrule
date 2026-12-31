@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/list_filters.dart';
 import '../../core/widgets.dart';
+import '../clients/client_model.dart';
+import '../clients/client_repository.dart';
 import 'ticket_model.dart';
 import 'ticket_repository.dart';
 import '../onboarding/tips.dart';
@@ -19,9 +22,34 @@ class _TicketsScreenState extends ConsumerState<TicketsScreen> {
   String _filter = 'open';
   String _search = '';
 
+  FilterPicks _picks = {};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_fromRoute) return;
+    _fromRoute = true;
+    _picks = filterPicksFromRoute(context);
+  }
+
+  bool _fromRoute = false;
+
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(ticketsProvider);
+    final clients = {
+      for (final c in ref.watch(clientsProvider).value ?? const <Client>[])
+        c.id: c.name
+    };
+    final filters = [
+      ListFilter<Ticket>('Priority', (t) => [t.priority],
+          order: const ['Urgent', 'Critical', 'High', 'Medium', 'Low']),
+      ListFilter<Ticket>('Status', (t) => [t.statusName]),
+      ListFilter<Ticket>('Assigned', (t) => [
+            (t.assignedTo ?? 0) == 0 ? 'Unassigned' : 'Assigned',
+          ]),
+      ListFilter<Ticket>('Client', (t) => [clients[t.clientId]]),
+    ];
     final loadProgress = ref.watch(ticketLoadProgressProvider);
     return Scaffold(
       appBar: AppBar(
@@ -46,15 +74,13 @@ class _TicketsScreenState extends ConsumerState<TicketsScreen> {
             text:
                 'Search by subject, number or client, and switch between open and resolved below. Tap + to raise a ticket for a client.',
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: TextField(
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Search tickets…',
-              ),
-              onChanged: (v) => setState(() => _search = v.toLowerCase()),
-            ),
+          SearchFilterBar<Ticket>(
+            hint: 'Search tickets…',
+            onSearch: (v) => setState(() => _search = v),
+            filters: filters,
+            rows: async.value ?? const [],
+            picks: _picks,
+            onPicks: (v) => setState(() => _picks = v),
           ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -98,6 +124,7 @@ class _TicketsScreenState extends ConsumerState<TicketsScreen> {
                 final filtered = tickets.where((t) {
                   if (_filter == 'open' && t.isResolved) return false;
                   if (_filter == 'resolved' && !t.isResolved) return false;
+                  if (!passesFilters(t, filters, _picks)) return false;
                   if (_search.isEmpty) return true;
                   final hay =
                       '${t.subject ?? ''} ${t.displayNumber} ${t.details ?? ''}'

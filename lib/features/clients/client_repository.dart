@@ -39,6 +39,15 @@ class ClientRepository {
     return Client.fromRow(resp.row!);
   }
 
+  /// Saves [changes], given as API field names. Returns what went wrong, or
+  /// null when it saved.
+  Future<String?> update(int id, Map<String, dynamic> changes) async {
+    final client = requireClient(ref);
+    final resp = await client
+        .post('clients', 'update', body: {...changes, 'client_id': id});
+    return resp.success ? null : resp.message ?? 'Save failed';
+  }
+
   Future<bool> archive(int id) async {
     final client = requireClient(ref);
     final resp =

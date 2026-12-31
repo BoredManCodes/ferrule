@@ -2,7 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/list_filters.dart';
+import '../../core/util.dart';
 import '../../core/widgets.dart';
+import '../clients/client_model.dart';
+import '../clients/client_repository.dart';
+import 'contact_model.dart';
 import 'contact_repository.dart';
 
 class ContactsScreen extends ConsumerStatefulWidget {
@@ -16,22 +21,48 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
   String _search = '';
   bool _showArchived = false;
 
+  FilterPicks _picks = {};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_fromRoute) return;
+    _fromRoute = true;
+    _picks = filterPicksFromRoute(context);
+  }
+
+  bool _fromRoute = false;
+
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(contactsProvider);
+    final clients = {
+      for (final c in ref.watch(clientsProvider).value ?? const <Client>[])
+        c.id: c.name
+    };
+    final filters = [
+      ListFilter<Contact>('Role', (c) => [
+            if (c.primary) 'Primary',
+            for (final (field, name) in const [
+              ('contact_important', 'Important'),
+              ('contact_billing', 'Billing'),
+              ('contact_technical', 'Technical'),
+            ])
+              if (toBool(c.raw[field])) name,
+          ]),
+      ListFilter<Contact>('Client', (c) => [clients[c.clientId]]),
+    ];
     return Scaffold(
       appBar: AppBar(title: const Text('Contacts')),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: TextField(
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Search contacts…',
-              ),
-              onChanged: (v) => setState(() => _search = v.toLowerCase()),
-            ),
+          SearchFilterBar<Contact>(
+            hint: 'Search contacts…',
+            onSearch: (v) => setState(() => _search = v),
+            filters: filters,
+            rows: async.value ?? const [],
+            picks: _picks,
+            onPicks: (v) => setState(() => _picks = v),
           ),
           if (_showArchived || (async.value?.any((c) => c.archived) ?? false))
             Padding(
@@ -53,6 +84,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               data: (list) {
                 final filtered = list.where((c) {
                   if (!_showArchived && c.archived) return false;
+                  if (!passesFilters(c, filters, _picks)) return false;
                   if (_search.isEmpty) return true;
                   final hay =
                       '${c.name ?? ''} ${c.email ?? ''} ${c.title ?? ''}'

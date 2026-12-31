@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/list_filters.dart';
 import '../../core/widgets.dart';
+import '../clients/client_model.dart';
 import '../clients/client_repository.dart';
 import 'asset_model.dart';
 import 'asset_repository.dart';
@@ -21,6 +23,18 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
   String? _typeFilter;
   bool _showArchived = false;
 
+  FilterPicks _picks = {};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_fromRoute) return;
+    _fromRoute = true;
+    _picks = filterPicksFromRoute(context);
+  }
+
+  bool _fromRoute = false;
+
   void _reload() {
     ref.invalidate(assetsProvider);
     ref.invalidate(clientAssetsProvider);
@@ -33,6 +47,19 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
         ref.watch(cid == null ? assetsProvider : clientAssetsProvider(cid));
     final clientName =
         cid == null ? null : ref.watch(clientProvider(cid)).value?.name;
+    final clients = cid != null
+        ? const <int, String?>{}
+        : {
+            for (final c in ref.watch(clientsProvider).value ?? const <Client>[])
+              c.id: c.name
+          };
+    final filters = [
+      ListFilter<Asset>('Status', (a) => [a.status], order: Asset.statuses),
+      ListFilter<Asset>('Warranty', (a) => expiryValues(a.warrantyExpire),
+          order: expiryOrder),
+      ListFilter<Asset>('Make', (a) => [a.make]),
+      ListFilter<Asset>('Client', (a) => [clients[a.clientId]]),
+    ];
     return Scaffold(
       appBar: AppBar(
         title: Text(cid == null ? 'Assets' : 'Assets: ${clientName ?? 'client'}'),
@@ -71,15 +98,13 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: TextField(
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Search assets…',
-              ),
-              onChanged: (v) => setState(() => _search = v.toLowerCase()),
-            ),
+          SearchFilterBar<Asset>(
+            hint: 'Search assets…',
+            onSearch: (v) => setState(() => _search = v),
+            filters: filters,
+            rows: async.value ?? const [],
+            picks: _picks,
+            onPicks: (v) => setState(() => _picks = v),
           ),
           SizedBox(
             height: 56,
@@ -140,6 +165,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                   if (cid != null && a.clientId != cid) return false;
                   if (!_showArchived && a.archived) return false;
                   if (_typeFilter != null && a.type != _typeFilter) return false;
+                  if (!passesFilters(a, filters, _picks)) return false;
                   if (_search.isEmpty) return true;
                   final hay =
                       '${a.name ?? ''} ${a.make ?? ''} ${a.model ?? ''} ${a.serial ?? ''} ${a.ip ?? ''}'

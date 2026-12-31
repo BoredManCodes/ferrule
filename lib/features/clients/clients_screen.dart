@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/list_filters.dart';
 import '../../core/widgets.dart';
+import '../invoices/invoice_status.dart';
+import 'client_model.dart';
 import 'client_repository.dart';
 
 class ClientsScreen extends ConsumerStatefulWidget {
@@ -16,31 +19,56 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
   String _search = '';
   bool _showArchived = false;
 
+  FilterPicks _picks = {};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_fromRoute) return;
+    _fromRoute = true;
+    _picks = filterPicksFromRoute(context);
+  }
+
+  bool _fromRoute = false;
+
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(clientsProvider);
+    final overdue = ref.watch(overdueClientIdsProvider).value ?? const {};
+    final filters = [
+      ListFilter<Client>(
+          'Invoices',
+          (c) => [overdue.contains(c.id) ? 'Overdue' : 'Nothing overdue'],
+          order: const ['Overdue', 'Nothing overdue']),
+      ListFilter<Client>('Kind', (c) => [
+            c.lead ? 'Lead' : 'Client',
+            if (c.favorite) 'Favourite',
+          ]),
+      ListFilter<Client>('Type', (c) => [c.type]),
+    ];
     return Scaffold(
       appBar: AppBar(
         title: const Text('Clients'),
         actions: [
           IconButton(
             tooltip: 'Refresh',
-            onPressed: () => ref.invalidate(clientsProvider),
+            onPressed: () {
+              ref.invalidate(clientsProvider);
+              ref.invalidate(overdueClientIdsProvider);
+            },
             icon: const Icon(Icons.refresh),
           ),
         ],
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: TextField(
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Search clients…',
-              ),
-              onChanged: (v) => setState(() => _search = v.toLowerCase()),
-            ),
+          SearchFilterBar<Client>(
+            hint: 'Search clients…',
+            onSearch: (v) => setState(() => _search = v),
+            filters: filters,
+            rows: async.value ?? const [],
+            picks: _picks,
+            onPicks: (v) => setState(() => _picks = v),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -65,6 +93,7 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
               data: (clients) {
                 final filtered = clients.where((c) {
                   if (!_showArchived && c.archived) return false;
+                  if (!passesFilters(c, filters, _picks)) return false;
                   if (_search.isEmpty) return true;
                   final hay =
                       '${c.name ?? ''} ${c.type ?? ''} ${c.email ?? ''}'
