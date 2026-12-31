@@ -127,7 +127,7 @@ class _TicketsScreenState extends ConsumerState<TicketsScreen> {
                   if (!passesFilters(t, filters, _picks)) return false;
                   if (_search.isEmpty) return true;
                   final hay =
-                      '${t.subject ?? ''} ${t.displayNumber} ${t.details ?? ''}'
+                      '${t.subject ?? ''} ${t.displayNumber} ${t.details ?? ''} ${clients[t.clientId] ?? ''}'
                           .toLowerCase();
                   return hay.contains(_search);
                 }).toList()
@@ -146,7 +146,9 @@ class _TicketsScreenState extends ConsumerState<TicketsScreen> {
                   child: ListView.separated(
                     itemCount: filtered.length,
                     separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (_, i) => _TicketTile(ticket: filtered[i]),
+                    itemBuilder: (_, i) => _TicketTile(
+                        ticket: filtered[i],
+                        client: clients[filtered[i].clientId]),
                   ),
                 );
               },
@@ -160,7 +162,8 @@ class _TicketsScreenState extends ConsumerState<TicketsScreen> {
 
 class _TicketTile extends StatelessWidget {
   final Ticket ticket;
-  const _TicketTile({required this.ticket});
+  final String? client;
+  const _TicketTile({required this.ticket, this.client});
 
   @override
   Widget build(BuildContext context) {
@@ -188,16 +191,24 @@ class _TicketTile extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      subtitle: Row(
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(ticket.displayNumber),
-          const Text(' • '),
-          Text(ticket.priority ?? 'Medium',
-              style: TextStyle(color: priorityColor)),
-          if (ticket.createdAt != null) ...[
-            const Text(' • '),
-            Text(DateFormat.MMMd().format(ticket.createdAt!)),
-          ],
+          if (client != null)
+            Text(client!, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text.rich(
+            TextSpan(children: [
+              TextSpan(text: '${ticket.displayNumber} • '),
+              TextSpan(
+                  text: ticket.priority ?? 'Medium',
+                  style: TextStyle(color: priorityColor)),
+              if (ticket.createdAt != null)
+                TextSpan(
+                    text: ' • ${DateFormat.MMMd().format(ticket.createdAt!)}'),
+            ]),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ],
       ),
       trailing: const Icon(Icons.chevron_right),

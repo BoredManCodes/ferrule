@@ -8,6 +8,9 @@ import 'package:ferrule/features/clients/client_repository.dart';
 import 'package:ferrule/features/clients/clients_screen.dart';
 import 'package:ferrule/features/clients/contact_buttons.dart';
 import 'package:ferrule/features/invoices/invoice_status.dart';
+import 'package:ferrule/features/tickets/ticket_model.dart';
+import 'package:ferrule/features/tickets/ticket_repository.dart';
+import 'package:ferrule/features/tickets/tickets_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,6 +33,7 @@ Future<void> _show(WidgetTester t, String start) async {
   _FakeClients.error = null;
   final router = GoRouter(initialLocation: start, routes: [
     GoRoute(path: '/assets', builder: (_, _) => const AssetsScreen()),
+    GoRoute(path: '/tickets', builder: (_, _) => const TicketsScreen()),
     GoRoute(path: '/clients', builder: (_, _) => const ClientsScreen()),
     GoRoute(
       path: '/',
@@ -57,6 +61,19 @@ Future<void> _show(WidgetTester t, String start) async {
             Asset(id: 3, name: 'Old PC', status: 'Broken', clientId: 2),
           ]),
       clientsProvider.overrideWith((ref) async => clients),
+      ticketsProvider.overrideWith((ref) async => [
+            Ticket.fromRow({
+              'ticket_id': 1,
+              'ticket_subject': 'Printer jam',
+              'ticket_client_id': 1,
+            }),
+            Ticket.fromRow({
+              'ticket_id': 2,
+              'ticket_subject': 'New laptop',
+              'ticket_client_id': 2,
+            }),
+            Ticket.fromRow({'ticket_id': 3, 'ticket_subject': 'No client'}),
+          ]),
       clientProvider.overrideWith((ref, id) async => clients[id - 1]),
       overdueClientIdsProvider.overrideWith((ref) async => {2}),
       clientRepositoryProvider.overrideWith(_FakeClients.new),
@@ -103,6 +120,18 @@ void main() {
     await _pick(t, 'Overdue');
     expect(find.text('Bolt'), findsOneWidget);
     expect(find.text('Acme'), findsNothing);
+  });
+
+  testWidgets('tickets show their client and can be searched by it',
+      (t) async {
+    await _show(t, '/tickets');
+    expect(find.text('Acme'), findsOneWidget);
+    expect(find.text('Bolt'), findsOneWidget);
+    expect(find.text('No client'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, 'acme');
+    await t.pumpAndSettle();
+    expect(find.text('Printer jam'), findsOneWidget);
+    expect(find.text('New laptop'), findsNothing);
   });
 
   testWidgets('a link can open a list already filtered', (t) async {
