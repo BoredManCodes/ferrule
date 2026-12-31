@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +12,8 @@ import '../clients/client_repository.dart';
 import '../credentials/credential_repository.dart';
 import '../easter_eggs/gday_overlay.dart';
 import '../easter_eggs/rapid_tap.dart';
+import '../notifications/inbox_bell.dart';
+import '../notifications/inbox_controller.dart';
 import '../tickets/ticket_repository.dart';
 import '../trips/active_trip.dart';
 import '../trips/trip_actions.dart';
@@ -49,6 +53,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         actions: [
           const UpdatePill(),
           const _TripQuickAction(),
+          const InboxBell(),
           IconButton(
             icon: const Icon(Icons.settings_outlined),
             onPressed: () => context.push('/settings'),
@@ -63,6 +68,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ref.invalidate(clientsProvider);
           ref.invalidate(credentialsListProvider);
           ref.invalidate(globalBannersProvider);
+          unawaited(ref.read(inboxProvider.notifier).refresh());
         },
         child: ListView(
           padding: const EdgeInsets.all(16),

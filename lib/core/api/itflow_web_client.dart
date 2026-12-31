@@ -946,6 +946,98 @@ class ItflowWebClient {
     return out;
   }
 
+  /// Whether this client has a session, as far as it knows.
+  bool get signedIn => _loggedIn;
+
+  bool _sentToLogin(Response<dynamic> r) =>
+      r.headers.value('location')?.toLowerCase().contains('login.php') ??
+      false;
+
+  /// The website's bell feed: the newest 20 notifications, or null when the
+  /// server doesn't have one. Without [allowSignIn] it throws instead of
+  /// starting a sign-in, which could ask for a 2FA code.
+  Future<Object?> fetchNoticeFeed(
+      {bool all = false, bool allowSignIn = true}) async {
+    if (!_loggedIn && !allowSignIn) throw ApiException('Not signed in.');
+    await _ensureLoggedIn();
+    Future<Response<dynamic>> doGet() => _dio.get(
+          '$_root/agent/ajax.php',
+          queryParameters: {
+            'notifications_feed': '1',
+            if (all) 'view': 'all',
+          },
+        );
+    var resp = await doGet();
+    if (_sentToLogin(resp)) {
+      _loggedIn = false;
+      _csrfToken = null;
+      if (!allowSignIn) throw ApiException('Not signed in.');
+      await login();
+      resp = await doGet();
+      if (_sentToLogin(resp)) throw ApiException('Not signed in.');
+    }
+    final status = resp.statusCode ?? 0;
+    if (status >= 400 && status != 404) {
+      throw ApiException('Notifications failed: HTTP $status',
+          statusCode: status);
+    }
+    final data = _jsonMap(resp.data);
+    return data != null &&
+            data.containsKey('unread_count') &&
+            data.containsKey('items')
+        ? data
+        : null;
+  }
+
+  static Map<dynamic, dynamic>? _jsonMap(Object? body) {
+    if (body is Map) return body;
+    if (body is! String) return null;
+    try {
+      final data = jsonDecode(body);
+      return data is Map ? data : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// Unread ticket notifications from the website's own page, for when newer
+  /// ones have pushed them out of the feed.
+  Future<String> fetchTicketNoticePage() =>
+      fetchAgentHtml('agent/notifications.php', query: {'type': 'Ticket'});
+
+  Future<void> markNotices(List<int> ids, {required bool read}) async {
+    if (ids.isEmpty) return;
+    await _postNoticeMark([
+      MapEntry('state', read ? 'read' : 'unread'),
+      for (final id in ids) MapEntry('ids[]', '$id'),
+    ]);
+  }
+
+  Future<void> markAllNoticesRead() =>
+      _postNoticeMark(const [MapEntry('all', '1')]);
+
+  Future<void> _postNoticeMark(List<MapEntry<String, String>> fields) async {
+    Future<bool> send() async {
+      final csrf = await _getCsrf();
+      final form = FormData()
+        ..fields.addAll([
+          const MapEntry('notifications_mark', '1'),
+          ...fields,
+          MapEntry('csrf_token', csrf),
+        ]);
+      final resp = await _dio.post('$_root/agent/ajax.php', data: form);
+      if (_sentToLogin(resp)) _loggedIn = false;
+      return _jsonMap(resp.data)?.containsKey('unread_count') ?? false;
+    }
+
+    if (await send()) return;
+    // A stale token or an expired session: get a new token and try once more.
+    _csrfToken = null;
+    if (await send()) return;
+    _csrfToken = null;
+    throw ApiException('ITFlow didn\'t take the change.');
+  }
+
   /// ITFlow's reply form: 0=Internal, 1=Public note, 2=Public + email and,
   /// on newer builds, 3=Public + text message. Older app builds used 3 for
   /// Internal (old servers treated anything unknown as Internal), so 3 is

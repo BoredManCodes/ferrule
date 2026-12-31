@@ -29,6 +29,7 @@ import 'package:ferrule/features/dashboard/itflow_dashboard.dart';
 import 'package:ferrule/features/files/file_actions.dart';
 import 'package:ferrule/features/files/files_repository.dart';
 import 'package:ferrule/features/invoices/quick_pay.dart';
+import 'package:ferrule/features/notifications/notice.dart';
 import 'package:ferrule/features/tickets/reply_model.dart';
 import 'package:ferrule/features/tickets/ticket_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -809,6 +810,48 @@ void main() {
       await web.cancelInvoice(r.invoiceId);
       final inv = await api.get('invoices', 'read', query: {'invoice_id': r.invoiceId});
       expect(inv.row?['invoice_status'], 'Cancelled');
+    });
+  });
+
+  group('notifications', skip: !_live, () {
+    test('an assigned ticket shows, and marking it agrees with the website',
+        () async {
+      final subject = 'Bell $stamp';
+      await create('tickets', {
+        'ticket_client_id': clientId,
+        'client_id': clientId,
+        'ticket_subject': subject,
+        'ticket_details': 'x',
+        'ticket_priority': 'Low',
+        // The account the server was set up with, which the suite signs in as.
+        'ticket_assigned_to': 1,
+        // Tell the team, or the API assigns it silently.
+        'ticket_notify': 'agents',
+      });
+      final feed = parseNoticeFeed(await web.fetchNoticeFeed())!;
+      final notice = feed.items.firstWhere((n) => n.text.contains(subject),
+          orElse: () => fail('not in the feed: '
+              '${feed.items.map((n) => n.text).take(5).toList()}'));
+      expect(notice.unread, isTrue);
+      expect(notice.forYou, isTrue, reason: notice.text);
+      expect(notice.ticketId, isNotNull);
+
+      Future<List<Notice>> page({bool all = false}) async =>
+          parseNoticePage(await web.fetchAgentHtml('agent/notifications.php',
+              query: {'q': subject, if (all) 'view': 'all'}));
+      Iterable<int> ids(List<Notice> l) => l.map((n) => n.id);
+
+      expect(ids(await page()), contains(notice.id));
+      await web.markNotices([notice.id], read: true);
+      expect(ids(await page()), isNot(contains(notice.id)));
+      final read =
+          (await page(all: true)).firstWhere((n) => n.id == notice.id);
+      expect(read.unread, isFalse);
+      expect(read.url, notice.url);
+      await web.markNotices([notice.id], read: false);
+      expect(ids(await page()), contains(notice.id));
+      expect(ids(parseNoticePage(await web.fetchTicketNoticePage())),
+          contains(notice.id));
     });
   });
 

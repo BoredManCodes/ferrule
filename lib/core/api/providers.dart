@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/notifications/inbox_controller.dart';
 import '../auth/mfa_bridge.dart';
 import '../storage/secure_store.dart';
 import 'itflow_client.dart';
@@ -26,6 +27,7 @@ class CredentialsController extends AsyncNotifier<Credentials?> {
     await store.clear();
     await MfaBridge.clearAll();
     await ServerTrust.clearAll();
+    await InboxController.forgetSeen();
     state = const AsyncValue.data(null);
   }
 

@@ -24,6 +24,7 @@ import '../features/invoices/payment_form_screen.dart';
 import '../features/invoices/quick_pay.dart';
 import '../features/lock/lock_screen.dart';
 import '../features/more/more_screen.dart';
+import '../features/notifications/inbox_screen.dart';
 import '../features/onboarding/welcome_tour_screen.dart';
 import '../features/settings/navigation_settings_screen.dart';
 import '../features/settings/setup_code_screen.dart';
@@ -399,6 +400,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           GoRoute(path: '/timer', builder: (_, __) => const TimerScreen()),
+          GoRoute(
+              path: '/notifications', builder: (_, _) => const InboxScreen()),
           GoRoute(
             path: '/trips',
             builder: (_, __) => const TripsScreen(),

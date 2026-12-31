@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.18 - 2026-12-31
+
+- Notifications from ITFlow, under the bell on Home. A dot shows when there's something for you, such as a ticket assigned to you.
+- The ticket list shows each ticket's client, and search finds them by client name.
+- The bottom bar's labels no longer touch the edges of the screen.
+- The feedback form fills the screen.
+
 ## 1.2.17 - 2026-12-31
 
 - Home shows ITFlow's own dashboard when you're signed in with a login.
