@@ -8,6 +8,7 @@ import '../../core/widgets.dart';
 import '../clients/client_repository.dart';
 import '../contacts/contact_repository.dart';
 import '../credentials/credential_model.dart';
+import '../../core/auth/vault_lock.dart';
 import '../credentials/credential_repository.dart';
 import 'asset_repository.dart';
 
@@ -328,13 +329,15 @@ class _RelatedCredentialsSection extends ConsumerWidget {
                   ListTile(
                     leading: const Icon(Icons.vpn_key_outlined),
                     title: Text(creds[i].name ?? '(unnamed)'),
-                    subtitle: Text([
-                      creds[i].username,
-                      creds[i].description,
-                    ]
-                        .map((s) => s?.toString().trim() ?? '')
-                        .where((s) => s.isNotEmpty)
-                        .join(' • ')),
+                    subtitle: ref.watch(vaultLockedProvider)
+                        ? null
+                        : Text([
+                            creds[i].username,
+                            creds[i].description,
+                          ]
+                            .map((s) => s?.toString().trim() ?? '')
+                            .where((s) => s.isNotEmpty)
+                            .join(' • ')),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/credentials/${creds[i].id}'),
                   ),

@@ -9,6 +9,7 @@ import '../assets/asset_model.dart';
 import '../assets/asset_repository.dart';
 import '../clients/client_repository.dart';
 import '../credentials/credential_model.dart';
+import '../../core/auth/vault_lock.dart';
 import '../credentials/credential_repository.dart';
 import '../tickets/ticket_model.dart';
 import '../tickets/ticket_repository.dart';
@@ -352,14 +353,14 @@ class _RelatedAssets extends StatelessWidget {
   }
 }
 
-class _RelatedCredentials extends StatelessWidget {
+class _RelatedCredentials extends ConsumerWidget {
   final List<Credential> credentials;
   final bool loading;
   const _RelatedCredentials(
       {required this.credentials, required this.loading});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (!loading && credentials.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -382,13 +383,15 @@ class _RelatedCredentials extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Icons.vpn_key_outlined),
                     title: Text(credentials[i].name ?? '(unnamed)'),
-                    subtitle: Text([
-                      credentials[i].username,
-                      credentials[i].description,
-                    ]
-                        .map((s) => s?.toString().trim() ?? '')
-                        .where((s) => s.isNotEmpty)
-                        .join(' • ')),
+                    subtitle: ref.watch(vaultLockedProvider)
+                        ? null
+                        : Text([
+                            credentials[i].username,
+                            credentials[i].description,
+                          ]
+                            .map((s) => s?.toString().trim() ?? '')
+                            .where((s) => s.isNotEmpty)
+                            .join(' • ')),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () =>
                         context.push('/credentials/${credentials[i].id}'),

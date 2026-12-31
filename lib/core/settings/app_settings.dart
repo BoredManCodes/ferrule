@@ -48,6 +48,7 @@ class AppSettings {
   final String? cachedInstanceName; // company_name from agent <title>
   final String themeMode; // 'system' | 'light' | 'dark' | 'oled'
   final bool requireDeviceUnlock;
+  final bool requireVaultUnlock;
   final String? tripMode; // null = ask | 'gps' | 'manual'
 
   const AppSettings({
@@ -58,6 +59,7 @@ class AppSettings {
     this.cachedInstanceName,
     this.themeMode = 'system',
     this.requireDeviceUnlock = false,
+    this.requireVaultUnlock = false,
     this.tripMode,
   });
 
@@ -83,6 +85,7 @@ class AppSettings {
     String? cachedInstanceName,
     String? themeMode,
     bool? requireDeviceUnlock,
+    bool? requireVaultUnlock,
     String? tripMode,
     bool clearDisplayName = false,
     bool clearTripMode = false,
@@ -98,6 +101,7 @@ class AppSettings {
         cachedInstanceName: cachedInstanceName ?? this.cachedInstanceName,
         themeMode: themeMode ?? this.themeMode,
         requireDeviceUnlock: requireDeviceUnlock ?? this.requireDeviceUnlock,
+        requireVaultUnlock: requireVaultUnlock ?? this.requireVaultUnlock,
         tripMode: clearTripMode ? null : (tripMode ?? this.tripMode),
       );
 }
@@ -110,6 +114,7 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
   static const _kCachedName = 'pref.cachedInstanceName';
   static const _kThemeMode = 'pref.themeMode';
   static const _kRequireDeviceUnlock = 'pref.requireDeviceUnlock';
+  static const _kRequireVaultUnlock = 'pref.requireVaultUnlock';
   static const _kTripMode = 'pref.tripMode';
 
   Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
@@ -125,6 +130,7 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
       cachedInstanceName: p.getString(_kCachedName),
       themeMode: p.getString(_kThemeMode) ?? 'system',
       requireDeviceUnlock: p.getBool(_kRequireDeviceUnlock) ?? false,
+      requireVaultUnlock: p.getBool(_kRequireVaultUnlock) ?? false,
       tripMode: p.getString(_kTripMode),
     );
   }
@@ -173,6 +179,13 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
     final current = state.value ?? const AppSettings();
     state = AsyncValue.data(
         current.copyWith(displayName: v.isEmpty ? null : v, clearDisplayName: v.isEmpty));
+  }
+
+  Future<void> setRequireVaultUnlock(bool value) async {
+    final p = await _prefs();
+    await p.setBool(_kRequireVaultUnlock, value);
+    final current = state.value ?? const AppSettings();
+    state = AsyncValue.data(current.copyWith(requireVaultUnlock: value));
   }
 
   Future<void> setAccentMode(String mode) async {

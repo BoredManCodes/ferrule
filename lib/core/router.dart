@@ -44,6 +44,7 @@ import '../features/trips/trips_screen.dart';
 import 'api/providers.dart';
 import 'auth/app_lock.dart';
 import 'sentry/sentry_config.dart';
+import 'auth/vault_lock.dart';
 import 'settings/app_settings.dart';
 import 'settings/crash_consent.dart';
 import 'settings/ui_prefs.dart';
@@ -166,23 +167,29 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/credentials',
-            builder: (_, s) => CredentialsScreen(clientId: _clientParam(s)),
+            builder: (_, s) => VaultGate(
+                child: CredentialsScreen(clientId: _clientParam(s))),
             routes: [
               GoRoute(
                 path: 'new',
-                builder: (_, s) =>
-                    CredentialFormScreen(initialClientId: _clientParam(s)),
+                builder: (_, s) => VaultGate(
+                  child: CredentialFormScreen(initialClientId: _clientParam(s)),
+                ),
               ),
               GoRoute(
                 path: ':id',
-                builder: (_, s) => CredentialDetailScreen(
-                  id: int.parse(s.pathParameters['id']!),
+                builder: (_, s) => VaultGate(
+                  child: CredentialDetailScreen(
+                    id: int.parse(s.pathParameters['id']!),
+                  ),
                 ),
               ),
               GoRoute(
                 path: ':id/edit',
-                builder: (_, s) => CredentialFormScreen(
-                  credentialId: int.parse(s.pathParameters['id']!),
+                builder: (_, s) => VaultGate(
+                  child: CredentialFormScreen(
+                    credentialId: int.parse(s.pathParameters['id']!),
+                  ),
                 ),
               ),
             ],

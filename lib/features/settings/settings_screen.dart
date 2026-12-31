@@ -247,7 +247,8 @@ class SettingsScreen extends ConsumerWidget {
           _TripModeTile(),
           const Divider(),
           const _SectionHeader('Security'),
-          _RequireUnlockTile(),
+          const RequireUnlockTile(),
+          const VaultUnlockTile(),
           const Divider(),
           const _SectionHeader('Privacy'),
           if (sentryConfigured) _CrashConsentTile(),
@@ -824,7 +825,48 @@ class _TripModeTile extends ConsumerWidget {
   }
 }
 
-class _RequireUnlockTile extends ConsumerWidget {
+class VaultUnlockTile extends ConsumerWidget {
+  const VaultUnlockTile({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final on =
+        ref.watch(appSettingsProvider).value?.requireVaultUnlock ?? false;
+    final canAuth = ref.watch(canAuthenticateProvider).value ?? false;
+    return SwitchListTile(
+      secondary: const Icon(Icons.key_outlined),
+      title: const Text('Require unlock for the vault'),
+      subtitle: Text(
+        !canAuth
+            ? 'Set up a screen lock or biometric on this device to enable.'
+            : on
+                ? 'Biometric or device PIN required to open the vault. It locks a minute after you leave.'
+                : 'The vault opens like any other screen.',
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ),
+      value: on,
+      // Asks both ways, or anyone holding the phone could turn it off.
+      onChanged: !canAuth
+          ? null
+          : (v) async {
+              final ok = await promptDeviceUnlock(
+                ref.read(localAuthProvider),
+                reason: v
+                    ? 'Confirm to lock the vault'
+                    : 'Confirm to stop locking the vault',
+              );
+              if (!ok) return;
+              await ref
+                  .read(appSettingsProvider.notifier)
+                  .setRequireVaultUnlock(v);
+            },
+    );
+  }
+}
+
+class RequireUnlockTile extends ConsumerWidget {
+  const RequireUnlockTile({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings =
@@ -847,12 +889,15 @@ class _RequireUnlockTile extends ConsumerWidget {
           ? null
           : (v) async {
               final notifier = ref.read(appSettingsProvider.notifier);
+              // Asks both ways, or anyone holding the phone could turn it off.
+              final ok = await promptDeviceUnlock(
+                ref.read(localAuthProvider),
+                reason: v
+                    ? 'Confirm to enable launch unlock'
+                    : 'Confirm to stop asking on launch',
+              );
+              if (!ok) return;
               if (v) {
-                final ok = await promptDeviceUnlock(
-                  ref.read(localAuthProvider),
-                  reason: 'Confirm to enable launch unlock',
-                );
-                if (!ok) return;
                 await notifier.setRequireDeviceUnlock(true);
                 // The user just authenticated to enable it — don't immediately
                 // prompt again on the very next router refresh.

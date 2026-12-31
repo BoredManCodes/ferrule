@@ -50,7 +50,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Ferrule uses the photos you pick to attach them to tickets, files and expenses, or to read a setup code.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Ferrule uses Face ID to unlock the app.</string>
+	<string>Ferrule uses Face ID to unlock the app and the vault.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Ferrule connects to your ITFlow server when it is on your local network.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
