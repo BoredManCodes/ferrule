@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.16 - 2026-12-31
+
+- On tablets, the side bar now fills with items from More instead of showing only four. It follows your order in Settings, Navigation.
+- Items opened from the side bar are highlighted there.
+
 ## 1.2.15 - 2026-12-31
 
 - Archived records are now hidden in every list, in the Home and client counts, and when picking a client or contact.

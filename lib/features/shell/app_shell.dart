@@ -26,27 +26,16 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(uiPrefsProvider).value ?? const UiPrefs();
-    final dests = [...prefs.barDests, _more];
     final location = GoRouterState.of(context).uri.path;
-    final idx = _indexFor(location, dests);
     final isWide = MediaQuery.of(context).size.width >= 720;
 
     if (isWide) {
       return Scaffold(
         body: Row(
           children: [
-            NavigationRail(
-              selectedIndex: idx,
-              onDestinationSelected: (i) => context.go(dests[i].path),
-              labelType: NavigationRailLabelType.all,
-              destinations: [
-                for (final d in dests)
-                  NavigationRailDestination(
-                    icon: Icon(d.icon),
-                    selectedIcon: Icon(d.selectedIcon),
-                    label: Text(_short(d.label)),
-                  ),
-              ],
+            LayoutBuilder(
+              builder: (context, box) =>
+                  _rail(context, box.maxHeight, prefs, location),
             ),
             const VerticalDivider(width: 1),
             Expanded(
@@ -62,6 +51,7 @@ class AppShell extends ConsumerWidget {
       );
     }
 
+    final dests = [...prefs.barDests, _more];
     return Scaffold(
       body: Column(
         children: [
@@ -70,7 +60,7 @@ class AppShell extends ConsumerWidget {
         ],
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: idx,
+        selectedIndex: _indexFor(location, dests),
         onDestinationSelected: (i) => context.go(dests[i].path),
         destinations: [
           for (final d in dests)
@@ -80,6 +70,41 @@ class AppShell extends ConsumerWidget {
               label: _short(d.label),
             ),
         ],
+      ),
+    );
+  }
+
+  /// The side bar on tablets. It has room to spare, so items from More fill
+  /// it up. A short window scrolls instead.
+  Widget _rail(
+      BuildContext context, double height, UiPrefs prefs, String location) {
+    final media = MediaQuery.of(context);
+    final itemHeight = 56 + media.textScaler.scale(16);
+    final room = height - media.padding.vertical - 16;
+    final extra = (room / itemHeight).floor() - prefs.barDests.length - 1;
+    final dests = [
+      ...prefs.barDests,
+      ...prefs.moreDests.take(extra < 0 ? 0 : extra),
+      _more,
+    ];
+    return SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: height),
+        child: IntrinsicHeight(
+          child: NavigationRail(
+            selectedIndex: _indexFor(location, dests),
+            onDestinationSelected: (i) => context.go(dests[i].path),
+            labelType: NavigationRailLabelType.all,
+            destinations: [
+              for (final d in dests)
+                NavigationRailDestination(
+                  icon: Icon(d.icon),
+                  selectedIcon: Icon(d.selectedIcon),
+                  label: Text(_short(d.label)),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
