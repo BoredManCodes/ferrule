@@ -37,13 +37,16 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
     super.dispose();
   }
 
-  void _say(String text) => ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(text)));
+  void _say(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _choosePhoto() async {
     try {
       final file = await ImagePicker().pickImage(
-          source: ImageSource.gallery, maxWidth: 1600, maxHeight: 1600);
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
+      );
       if (file == null) return;
       final codec = await ui.instantiateImageCodec(await file.readAsBytes());
       final image = (await codec.getNextFrame()).image;
@@ -59,9 +62,10 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
 
   Future<void> _draw() async {
     final strokes = await Navigator.of(context).push(
-        MaterialPageRoute<List<Stroke>>(
-            builder: (_) =>
-                ScreenshotEditor(image: _picture!, strokes: _strokes)));
+      MaterialPageRoute<List<Stroke>>(
+        builder: (_) => ScreenshotEditor(image: _picture!, strokes: _strokes),
+      ),
+    );
     if (strokes != null && mounted) setState(() => _strokes = strokes);
   }
 
@@ -73,11 +77,13 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
           content: Text(text),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(dialog, false),
-                child: Text(no)),
+              onPressed: () => Navigator.pop(dialog, false),
+              child: Text(no),
+            ),
             FilledButton(
-                onPressed: () => Navigator.pop(dialog, true),
-                child: Text(yes)),
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(yes),
+            ),
           ],
         ),
       ) ??
@@ -88,29 +94,33 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
     final picture = _picture;
     if (picture != null &&
         !await _ask(
-            'Checked the screenshot?',
-            'It goes to Ferrule\'s developer. Make sure no client names, '
-                'passwords or other private details are showing.',
-            'Send it',
-            'Go back')) {
+          'Checked the screenshot?',
+          'It goes to Ferrule\'s developer. Make sure no client names, '
+              'passwords or other private details are showing.',
+          'Send it',
+          'Go back',
+        )) {
       return;
     }
     if (!mounted) return;
     setState(() => _busy = true);
     String? error;
     try {
-      final Uint8List? png =
-          picture == null ? null : await flatten(picture, _strokes);
+      final Uint8List? png = picture == null
+          ? null
+          : await flatten(picture, _strokes);
       error = picture != null && png == null
           ? 'The screenshot is too big. Remove it and try again.'
-          : await ref.read(feedbackSenderProvider)(FeedbackItem(
-              kind: _kind!,
-              message: _message.text.trim(),
-              page: widget.page,
-              contactKind: _contactKind,
-              contact: _contact.text.trim(),
-              screenshot: png,
-            ));
+          : await ref.read(feedbackSenderProvider)(
+              FeedbackItem(
+                kind: _kind!,
+                message: _message.text.trim(),
+                page: widget.page,
+                contactKind: _contactKind,
+                contact: _contact.text.trim(),
+                screenshot: png,
+              ),
+            );
     } catch (_) {
       error = 'Couldn\'t send the feedback';
     }
@@ -173,8 +183,9 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
           constraints: const BoxConstraints(maxHeight: 420),
           child: DecoratedBox(
             position: DecorationPosition.foreground,
-            decoration:
-                BoxDecoration(border: Border.all(color: scheme.outlineVariant)),
+            decoration: BoxDecoration(
+              border: Border.all(color: scheme.outlineVariant),
+            ),
             child: MarkedScreenshot(image: picture, strokes: _strokes),
           ),
         ),
@@ -208,145 +219,191 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
       onPopInvokedWithResult: (popped, _) async {
         if (popped || _busy) return;
         final navigator = Navigator.of(context);
-        if (await _ask('Discard this feedback?', 'It hasn\'t been sent.',
-            'Discard', 'Keep writing')) {
+        if (await _ask(
+          'Discard this feedback?',
+          'It hasn\'t been sent.',
+          'Discard',
+          'Keep writing',
+        )) {
           navigator.pop();
         }
       },
       child: Scaffold(
         appBar: AppBar(title: const Text('Send feedback')),
         body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: Form(
-                key: _formKey,
-                // Not a ListView, which drops fields scrolled out of view, and
-                // they would skip their checks.
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text('What is it about?', style: theme.titleSmall),
-                      const SizedBox(height: 8),
-                      FormField<FeedbackKind>(
-                        validator: (_) =>
-                            _kind == null ? 'Pick what it\'s about' : null,
-                        builder: (field) => Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+          child: LayoutBuilder(
+            builder: (context, box) => Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Form(
+                  key: _formKey,
+                  // Not a ListView, which drops fields scrolled out of view,
+                  // and they would skip their checks.
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: (box.maxHeight - 32).clamp(
+                          0,
+                          double.infinity,
+                        ),
+                      ),
+                      child: IntrinsicHeight(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            Text('What is it about?', style: theme.titleSmall),
+                            const SizedBox(height: 8),
+                            FormField<FeedbackKind>(
+                              validator: (_) => _kind == null
+                                  ? 'Pick what it\'s about'
+                                  : null,
+                              builder: (field) => Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 4,
+                                    children: [
+                                      for (final k in FeedbackKind.values)
+                                        ChoiceChip(
+                                          avatar: Icon(k.icon),
+                                          label: Text(k.label),
+                                          selected: _kind == k,
+                                          showCheckmark: false,
+                                          onSelected: (_) =>
+                                              setState(() => _kind = k),
+                                        ),
+                                    ],
+                                  ),
+                                  if (field.hasError)
+                                    Text(
+                                      field.errorText!,
+                                      style: theme.bodySmall?.copyWith(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.error,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            // Takes whatever height the rest leaves.
+                            Expanded(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 160,
+                                ),
+                                child: TextFormField(
+                                  controller: _message,
+                                  expands: true,
+                                  minLines: null,
+                                  maxLines: null,
+                                  textAlignVertical: TextAlignVertical.top,
+                                  maxLength: 5000,
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  onChanged: (_) => setState(() {}),
+                                  validator: (v) => (v ?? '').trim().isEmpty
+                                      ? 'Write what you want to say'
+                                      : null,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Your feedback',
+                                    alignLabelWithHint: true,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Screenshot, optional',
+                              style: theme.titleSmall,
+                            ),
+                            const SizedBox(height: 8),
+                            _screenshot(context),
+                            const SizedBox(height: 24),
+                            Text(
+                              'Can we reply to you?',
+                              style: theme.titleSmall,
+                            ),
+                            const SizedBox(height: 8),
                             Wrap(
                               spacing: 8,
-                              runSpacing: 4,
                               children: [
-                                for (final k in FeedbackKind.values)
+                                for (final (kind, label) in const [
+                                  (FeedbackContact.none, 'No need'),
+                                  (FeedbackContact.forum, 'ITFlow forum'),
+                                  (FeedbackContact.email, 'Email'),
+                                ])
                                   ChoiceChip(
-                                    avatar: Icon(k.icon),
-                                    label: Text(k.label),
-                                    selected: _kind == k,
-                                    showCheckmark: false,
-                                    onSelected: (_) => setState(() => _kind = k),
+                                    label: Text(label),
+                                    selected: _contactKind == kind,
+                                    onSelected: (_) => setState(() {
+                                      _contactKind = kind;
+                                      _contact.clear();
+                                    }),
                                   ),
                               ],
                             ),
-                            if (field.hasError)
-                              Text(field.errorText!,
-                                  style: theme.bodySmall?.copyWith(
-                                      color:
-                                          Theme.of(context).colorScheme.error)),
+                            if (_contactKind != FeedbackContact.none)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: TextFormField(
+                                  key: ValueKey(_contactKind),
+                                  controller: _contact,
+                                  autocorrect: false,
+                                  maxLength: 200,
+                                  keyboardType:
+                                      _contactKind == FeedbackContact.email
+                                      ? TextInputType.emailAddress
+                                      : TextInputType.text,
+                                  decoration: InputDecoration(
+                                    counterText: '',
+                                    labelText:
+                                        _contactKind == FeedbackContact.email
+                                        ? 'Email address'
+                                        : 'Forum username',
+                                  ),
+                                  validator: (v) {
+                                    final s = (v ?? '').trim();
+                                    if (s.isEmpty) return 'Required';
+                                    if (_contactKind == FeedbackContact.email &&
+                                        !RegExp(
+                                          r'^\S+@\S+\.\S+$',
+                                        ).hasMatch(s)) {
+                                      return 'Not an email address';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                              ),
+                            const SizedBox(height: 24),
+                            Text(
+                              'Goes to Ferrule\'s developer, not to ITFlow. Sent with '
+                              'it: the kind of page you were on (${widget.page}), the '
+                              'app version and the platform.',
+                              style: theme.bodySmall,
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton.icon(
+                              onPressed: _busy ? null : _send,
+                              icon: _busy
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.send_outlined),
+                              label: Text(_busy ? 'Sending…' : 'Send'),
+                            ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _message,
-                        minLines: 4,
-                        maxLines: 10,
-                        maxLength: 5000,
-                        textCapitalization: TextCapitalization.sentences,
-                        onChanged: (_) => setState(() {}),
-                        validator: (v) => (v ?? '').trim().isEmpty
-                            ? 'Write what you want to say'
-                            : null,
-                        decoration: const InputDecoration(
-                          labelText: 'Your feedback',
-                          alignLabelWithHint: true,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text('Screenshot, optional', style: theme.titleSmall),
-                      const SizedBox(height: 8),
-                      _screenshot(context),
-                      const SizedBox(height: 24),
-                      Text('Can we reply to you?', style: theme.titleSmall),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final (kind, label) in const [
-                            (FeedbackContact.none, 'No need'),
-                            (FeedbackContact.forum, 'ITFlow forum'),
-                            (FeedbackContact.email, 'Email'),
-                          ])
-                            ChoiceChip(
-                              label: Text(label),
-                              selected: _contactKind == kind,
-                              onSelected: (_) => setState(() {
-                                _contactKind = kind;
-                                _contact.clear();
-                              }),
-                            ),
-                        ],
-                      ),
-                      if (_contactKind != FeedbackContact.none)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: TextFormField(
-                            key: ValueKey(_contactKind),
-                            controller: _contact,
-                            autocorrect: false,
-                            maxLength: 200,
-                            keyboardType: _contactKind == FeedbackContact.email
-                                ? TextInputType.emailAddress
-                                : TextInputType.text,
-                            decoration: InputDecoration(
-                              counterText: '',
-                              labelText: _contactKind == FeedbackContact.email
-                                  ? 'Email address'
-                                  : 'Forum username',
-                            ),
-                            validator: (v) {
-                              final s = (v ?? '').trim();
-                              if (s.isEmpty) return 'Required';
-                              if (_contactKind == FeedbackContact.email &&
-                                  !RegExp(r'^\S+@\S+\.\S+$').hasMatch(s)) {
-                                return 'Not an email address';
-                              }
-                              return null;
-                            },
-                          ),
-                        ),
-                      const SizedBox(height: 24),
-                      Text(
-                        'Goes to Ferrule\'s developer, not to ITFlow. Sent with '
-                        'it: the kind of page you were on (${widget.page}), the '
-                        'app version and the platform.',
-                        style: theme.bodySmall,
-                      ),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        onPressed: _busy ? null : _send,
-                        icon: _busy
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2))
-                            : const Icon(Icons.send_outlined),
-                        label: Text(_busy ? 'Sending…' : 'Send'),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),

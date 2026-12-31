@@ -553,13 +553,18 @@ class _Attention extends StatelessWidget {
       );
     }
     final theme = Theme.of(context).textTheme;
-    return Wrap(
+    return LayoutBuilder(builder: (context, box) {
+      // As many as fit, filling the row on a phone.
+      final across = (box.maxWidth / 176).floor().clamp(2, 6);
+      final width = ((box.maxWidth - 12 * (across - 1)) / across)
+          .clamp(0.0, 220.0);
+      return Wrap(
       spacing: 12,
       runSpacing: 12,
       children: [
         for (final i in items)
           SizedBox(
-            width: 164,
+            width: width,
             child: Card(
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -583,6 +588,7 @@ class _Attention extends StatelessWidget {
           ),
       ],
     );
+    });
   }
 }
 

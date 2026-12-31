@@ -4,6 +4,7 @@ import 'package:ferrule/core/settings/ui_prefs.dart';
 import 'package:ferrule/features/feedback/feedback.dart';
 import 'package:ferrule/features/feedback/screenshot_editor.dart';
 import 'package:ferrule/features/shell/app_shell.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -93,6 +94,27 @@ void main() {
       expect(find.text('Send feedback'), findsOneWidget);
       expect(find.textContaining('/tickets/:id'), findsOneWidget);
       expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the form fills a tall phone', (t) async {
+    await _app(t, size: const Size(428, 1200));
+    await _open(t);
+    expect(t.getRect(_send).bottom, closeTo(1200 - 16, 1));
+    expect(t.getRect(find.text('What is it about?')).top, lessThan(90));
+  });
+
+  for (final (platform, height) in const [
+    (TargetPlatform.iOS, 78.0),
+    (TargetPlatform.android, 114.0),
+  ]) {
+    testWidgets('bottom bar height on ${platform.name}', (t) async {
+      debugDefaultTargetPlatformOverride = platform;
+      t.view.padding = const FakeViewPadding(top: 47, bottom: 34);
+      await _app(t, size: const Size(428, 926));
+      expect(t.getSize(find.byType(NavigationBar)).height, height);
+      expect(t.takeException(), isNull);
+      debugDefaultTargetPlatformOverride = null;
     });
   }
 

@@ -72,6 +72,12 @@ class AppShell extends ConsumerWidget {
 
     final dests = [...prefs.barDests, _more];
     final shown = [...dests, if (feedback) _feedback];
+    final media = MediaQuery.of(context);
+    // The bar is tall already, and the room iPhones keep for the home line
+    // made it look half empty. The line itself is in the last 13.
+    final ios = Theme.of(context).platform == TargetPlatform.iOS;
+    final inset = media.padding.bottom;
+    final gap = ios && inset > 18 ? 18.0 : inset;
     return Scaffold(
       body: Column(
         children: [
@@ -79,17 +85,35 @@ class AppShell extends ConsumerWidget {
           Expanded(child: child),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _indexFor(location, dests),
-        onDestinationSelected: (i) => _open(context, shown[i]),
-        destinations: [
-          for (final d in shown)
-            NavigationDestination(
-              icon: Icon(d.icon),
-              selectedIcon: Icon(d.selectedIcon),
-              label: _short(d.label),
-            ),
-        ],
+      bottomNavigationBar: MediaQuery(
+        // A little at the sides too, or the outer labels touch the edge.
+        data: media.copyWith(
+          padding: EdgeInsets.fromLTRB(
+              media.padding.left + 6, 0, media.padding.right + 6, gap),
+        ),
+        child: NavigationBar(
+          height: ios ? 60 : null,
+          // Six labels share a phone's width.
+          labelTextStyle: WidgetStateProperty.resolveWith(
+            (states) => Theme.of(context).textTheme.labelMedium?.copyWith(
+                  fontSize: 11,
+                  letterSpacing: 0,
+                  color: states.contains(WidgetState.selected)
+                      ? Theme.of(context).colorScheme.onSurface
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+          ),
+          selectedIndex: _indexFor(location, dests),
+          onDestinationSelected: (i) => _open(context, shown[i]),
+          destinations: [
+            for (final d in shown)
+              NavigationDestination(
+                icon: Icon(d.icon),
+                selectedIcon: Icon(d.selectedIcon),
+                label: _short(d.label),
+              ),
+          ],
+        ),
       ),
     );
   }
