@@ -2,52 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/api/providers.dart';
 import '../../core/settings/ui_prefs.dart';
-
-class _Page {
-  final IconData icon;
-  final String title;
-  final String body;
-  const _Page(this.icon, this.title, this.body);
-}
-
-const _pages = [
-  _Page(
-    Icons.dashboard_outlined,
-    'Your ITFlow, in your pocket',
-    'Home shows open tickets, assets, vault entries and clients at a glance. '
-        'Banners your team posts in ITFlow show across the top, and on the '
-        'client and ticket they belong to.',
-  ),
-  _Page(
-    Icons.confirmation_number_outlined,
-    'Work tickets',
-    'Open a ticket to reply, edit it or resolve it. Pick Internal note to '
-        'keep it to your team, Public reply to show it to the client, or '
-        'Public + email to send it to them too.',
-  ),
-  _Page(
-    Icons.timer_outlined,
-    'Log your time',
-    'Tap Start Timer on a ticket. The timer keeps running while you use the '
-        'rest of the app (a bar across the top shows it), and stopping it '
-        'logs the time to the ticket with your note.',
-  ),
-  _Page(
-    Icons.route_outlined,
-    'Trips and expenses',
-    'The play button on Home starts a trip: GPS works out the distance, or '
-        'type it in yourself. Add expenses with a photo of the receipt under '
-        'Expenses, and take payments from an invoice.',
-  ),
-  _Page(
-    Icons.tune,
-    'Make it yours',
-    'Use Contacts more than Assets? Swap them: More > Customize puts any '
-        'section on the bottom bar. Settings has the theme, app lock and this '
-        'tour again under Help.',
-  ),
-];
+import 'tour_pages.dart';
+import 'tour_shot.dart';
 
 /// Shown once after the first sign-in; Settings > Help replays it.
 class WelcomeTourScreen extends ConsumerStatefulWidget {
@@ -75,7 +33,10 @@ class _WelcomeTourScreenState extends ConsumerState<WelcomeTourScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final last = _page == _pages.length - 1;
+    final text = Theme.of(context).textTheme;
+    final pages = tourPagesFor(
+        hasLogin: ref.watch(itflowWebClientProvider) != null);
+    final last = _page >= pages.length - 1;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -90,37 +51,30 @@ class _WelcomeTourScreenState extends ConsumerState<WelcomeTourScreen> {
             Expanded(
               child: PageView.builder(
                 controller: _controller,
-                itemCount: _pages.length,
+                itemCount: pages.length,
                 onPageChanged: (i) => setState(() => _page = i),
                 itemBuilder: (_, i) {
-                  final p = _pages[i];
+                  final p = pages[i];
                   return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(28),
-                          decoration: BoxDecoration(
-                            color: scheme.primaryContainer,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(p.icon,
-                              size: 56, color: scheme.onPrimaryContainer),
+                        Semantics(
+                          header: true,
+                          child: Text(p.title,
+                              textAlign: TextAlign.center,
+                              style: text.headlineSmall),
                         ),
-                        const SizedBox(height: 32),
-                        Text(p.title,
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.headlineSmall),
-                        const SizedBox(height: 16),
-                        Text(p.body,
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyLarge
-                                ?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                    height: 1.45)),
+                        if (p.hint != null) ...[
+                          const SizedBox(height: 4),
+                          Text(p.hint!,
+                              textAlign: TextAlign.center,
+                              style: text.bodyMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant)),
+                        ],
+                        const SizedBox(height: 12),
+                        Expanded(child: TourShot(page: p)),
+                        const SizedBox(height: 8),
                       ],
                     ),
                   );
@@ -130,7 +84,7 @@ class _WelcomeTourScreenState extends ConsumerState<WelcomeTourScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                for (var i = 0; i < _pages.length; i++)
+                for (var i = 0; i < pages.length; i++)
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     margin: const EdgeInsets.all(4),
@@ -146,7 +100,7 @@ class _WelcomeTourScreenState extends ConsumerState<WelcomeTourScreen> {
               ],
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton(
