@@ -17,17 +17,27 @@ import '../banners/agent_banners.dart';
 import '../../core/auth/api_key_provisioning.dart';
 import '../onboarding/tips.dart';
 import '../update/update_pill.dart';
+import 'itflow_dashboard.dart';
+import 'itflow_dashboard_view.dart';
 
-class DashboardScreen extends ConsumerWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tickets = ref.watch(ticketsProvider);
-    final assets = ref.watch(assetsProvider);
-    final clients = ref.watch(clientsProvider);
-    final credentials = ref.watch(credentialsListProvider);
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
 
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  String? _period;
+
+  /// Stays up while another period loads.
+  ItflowDashboard? _last;
+
+  @override
+  Widget build(BuildContext context) {
+    final dashboard = ref.watch(itflowDashboardProvider(_period));
+    if (dashboard.hasValue) _last = dashboard.value;
+    final shown = _last;
     final settings = ref.watch(appSettingsProvider).value;
     return Scaffold(
       appBar: AppBar(
@@ -47,6 +57,7 @@ class DashboardScreen extends ConsumerWidget {
       ),
       body: RefreshIndicator(
         onRefresh: () async {
+          ref.invalidate(itflowDashboardProvider);
           ref.invalidate(ticketsProvider);
           ref.invalidate(assetsProvider);
           ref.invalidate(clientsProvider);
@@ -64,137 +75,183 @@ class DashboardScreen extends ConsumerWidget {
               text:
                   'Tap a card to jump to that list. The play button up top starts a trip, and banners your team posts in ITFlow show here.',
             ),
-            Text('Overview',
-                style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 12),
-            OverviewGrid(
-              children: [
-                StatCard(
-                  title: 'Open Tickets',
-                  icon: Icons.confirmation_number_outlined,
-                  value: tickets.whenOrNull(
-                          data: (t) =>
-                              t.where((x) => !x.isResolved).length.toString()) ??
-                      '…',
-                  onTap: () => context.go('/tickets'),
-                  color: Colors.orange,
-                ),
-                StatCard(
-                  title: 'Assets',
-                  icon: Icons.devices_other_outlined,
-                  value: assets.whenOrNull(
-                          data: (a) =>
-                              a.where((x) => !x.archived).length.toString()) ??
-                      '…',
-                  onTap: () => context.go('/assets'),
-                  color: Colors.blue,
-                ),
-                StatCard(
-                  title: 'Credentials',
-                  icon: Icons.vpn_key_outlined,
-                  value: credentials.whenOrNull(
-                          data: (s) => s.items
-                              .where((x) => !x.archived)
-                              .length
-                              .toString()) ??
-                      '…',
-                  onTap: () => context.go('/credentials'),
-                  color: Colors.purple,
-                ),
-                StatCard(
-                  title: 'Clients',
-                  icon: Icons.business_outlined,
-                  value: clients.whenOrNull(
-                          data: (c) =>
-                              c.where((x) => !x.archived).length.toString()) ??
-                      '…',
-                  onTap: () => context.go('/clients'),
-                  color: Colors.teal,
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: Text('Recent Tickets',
-                      style: Theme.of(context).textTheme.titleMedium),
-                ),
-                TextButton(
-                  onPressed: () => context.go('/tickets'),
-                  child: const Text('See all'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            tickets.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-              error: (e, _) => Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child:
-                      Text('Unable to load tickets.\n$e', style: const TextStyle(fontSize: 12)),
-                ),
-              ),
-              data: (list) {
-                final recent = [...list]
-                  ..sort((a, b) => (b.createdAt ?? DateTime(0))
-                      .compareTo(a.createdAt ?? DateTime(0)));
-                final top = recent.take(6).toList();
-                if (top.isEmpty) {
-                  return const Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: Text('No tickets yet')),
-                    ),
-                  );
-                }
-                return Card(
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < top.length; i++) ...[
-                        if (i > 0) const Divider(height: 1),
-                        ListTile(
-                          onTap: () => context.push('/tickets/${top[i].id}'),
-                          leading: CircleAvatar(
-                            backgroundColor: top[i].isResolved
-                                ? Colors.green.withValues(alpha: 0.15)
-                                : Theme.of(context)
-                                    .colorScheme
-                                    .primaryContainer,
-                            child: Icon(
-                              top[i].isResolved
-                                  ? Icons.check
-                                  : Icons.confirmation_number_outlined,
-                              size: 18,
-                              color: top[i].isResolved
-                                  ? Colors.green
-                                  : Theme.of(context)
-                                      .colorScheme
-                                      .onPrimaryContainer,
-                            ),
-                          ),
-                          title: Text(top[i].subject ?? '(no subject)',
-                              maxLines: 1, overflow: TextOverflow.ellipsis),
-                          subtitle: Text([
-                            top[i].displayNumber,
-                            if (top[i].createdAt != null)
-                              DateFormat.MMMd().format(top[i].createdAt!),
-                          ].join(' • ')),
-                          trailing: const Icon(Icons.chevron_right),
-                        ),
-                      ],
-                    ],
+            if (dashboard.hasError)
+              Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: ListTile(
+                  leading: const Icon(Icons.cloud_off_outlined),
+                  title: const Text('Couldn\'t load the ITFlow dashboard'),
+                  subtitle: Text('${dashboard.error}',
+                      maxLines: 3, overflow: TextOverflow.ellipsis),
+                  trailing: TextButton(
+                    onPressed: () => ref.invalidate(itflowDashboardProvider),
+                    child: const Text('Retry'),
                   ),
-                );
-              },
-            ),
+                ),
+              ),
+            if (shown != null)
+              ItflowDashboardView(
+                data: shown,
+                loading: dashboard.isLoading,
+                onPeriod: (p) => setState(() => _period = p),
+              )
+            else if (dashboard.isLoading)
+              const Padding(
+                padding: EdgeInsets.all(48),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else
+              const _BasicHome(),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// What Home shows without ITFlow's own dashboard: with only an API key, or
+/// on an ITFlow from before it had this one.
+class _BasicHome extends ConsumerWidget {
+  const _BasicHome();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tickets = ref.watch(ticketsProvider);
+    final assets = ref.watch(assetsProvider);
+    final clients = ref.watch(clientsProvider);
+    final credentials = ref.watch(credentialsListProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Overview',
+            style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 12),
+        OverviewGrid(
+          children: [
+            StatCard(
+              title: 'Open Tickets',
+              icon: Icons.confirmation_number_outlined,
+              value: tickets.whenOrNull(
+                      data: (t) =>
+                          t.where((x) => !x.isResolved).length.toString()) ??
+                  '…',
+              onTap: () => context.go('/tickets'),
+              color: Colors.orange,
+            ),
+            StatCard(
+              title: 'Assets',
+              icon: Icons.devices_other_outlined,
+              value: assets.whenOrNull(
+                      data: (a) =>
+                          a.where((x) => !x.archived).length.toString()) ??
+                  '…',
+              onTap: () => context.go('/assets'),
+              color: Colors.blue,
+            ),
+            StatCard(
+              title: 'Credentials',
+              icon: Icons.vpn_key_outlined,
+              value: credentials.whenOrNull(
+                      data: (s) => s.items
+                          .where((x) => !x.archived)
+                          .length
+                          .toString()) ??
+                  '…',
+              onTap: () => context.go('/credentials'),
+              color: Colors.purple,
+            ),
+            StatCard(
+              title: 'Clients',
+              icon: Icons.business_outlined,
+              value: clients.whenOrNull(
+                      data: (c) =>
+                          c.where((x) => !x.archived).length.toString()) ??
+                  '…',
+              onTap: () => context.go('/clients'),
+              color: Colors.teal,
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Expanded(
+              child: Text('Recent Tickets',
+                  style: Theme.of(context).textTheme.titleMedium),
+            ),
+            TextButton(
+              onPressed: () => context.go('/tickets'),
+              child: const Text('See all'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        tickets.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (e, _) => Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child:
+                  Text('Unable to load tickets.\n$e', style: const TextStyle(fontSize: 12)),
+            ),
+          ),
+          data: (list) {
+            final recent = [...list]
+              ..sort((a, b) => (b.createdAt ?? DateTime(0))
+                  .compareTo(a.createdAt ?? DateTime(0)));
+            final top = recent.take(6).toList();
+            if (top.isEmpty) {
+              return const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: Text('No tickets yet')),
+                ),
+              );
+            }
+            return Card(
+              child: Column(
+                children: [
+                  for (var i = 0; i < top.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    ListTile(
+                      onTap: () => context.push('/tickets/${top[i].id}'),
+                      leading: CircleAvatar(
+                        backgroundColor: top[i].isResolved
+                            ? Colors.green.withValues(alpha: 0.15)
+                            : Theme.of(context)
+                                .colorScheme
+                                .primaryContainer,
+                        child: Icon(
+                          top[i].isResolved
+                              ? Icons.check
+                              : Icons.confirmation_number_outlined,
+                          size: 18,
+                          color: top[i].isResolved
+                              ? Colors.green
+                              : Theme.of(context)
+                                  .colorScheme
+                                  .onPrimaryContainer,
+                        ),
+                      ),
+                      title: Text(top[i].subject ?? '(no subject)',
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text([
+                        top[i].displayNumber,
+                        if (top[i].createdAt != null)
+                          DateFormat.MMMd().format(top[i].createdAt!),
+                      ].join(' • ')),
+                      trailing: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 }

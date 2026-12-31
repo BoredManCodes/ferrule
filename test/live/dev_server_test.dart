@@ -25,6 +25,7 @@ import 'package:ferrule/features/assets/asset_repository.dart';
 import 'package:ferrule/features/banners/agent_banners.dart';
 import 'package:ferrule/features/clients/client_repository.dart';
 import 'package:ferrule/features/credentials/credential_repository.dart';
+import 'package:ferrule/features/dashboard/itflow_dashboard.dart';
 import 'package:ferrule/features/files/file_actions.dart';
 import 'package:ferrule/features/files/files_repository.dart';
 import 'package:ferrule/features/invoices/quick_pay.dart';
@@ -262,6 +263,45 @@ void main() {
       final repo = container.read(clientRepositoryProvider);
       expect(await repo.archive(clientId), isTrue);
       expect(await repo.unarchive(clientId), isTrue);
+    });
+
+    test('client edit keeps the other fields', () async {
+      final repo = container.read(clientRepositoryProvider);
+      final before = (await repo.get(clientId))!;
+      final error = await repo.update(clientId, {
+        'client_website': 'example.com',
+        'client_is_lead': 1,
+        'client_lead': 1,
+      });
+      expect(error, isNull);
+      final after = (await repo.get(clientId))!;
+      expect(after.raw['client_website'], 'example.com');
+      expect(after.lead, isTrue);
+      expect(after.name, before.name);
+      expect(after.type, before.type);
+      expect(
+          await repo.update(
+              clientId, {'client_is_lead': 0, 'client_lead': 0}),
+          isNull);
+      expect((await repo.get(clientId))!.lead, isFalse);
+    });
+
+    test('dashboard page, for each period it offers', () async {
+      final d = ItflowDashboard.parse(
+          await web.fetchAgentHtml('agent/dashboard.php'));
+      // Older ITFlow has a different dashboard, and Home stays as it was.
+      if (d == null) return;
+      expect(d.greeting, isNotEmpty);
+      expect(d.periods, isNotEmpty);
+      expect(d.tickets, isNotNull);
+      expect(d.money, isNotEmpty);
+      expect(d.cashFlow?.labels, isNotEmpty);
+      for (final p in d.periods) {
+        final other = ItflowDashboard.parse(await web.fetchAgentHtml(
+            'agent/dashboard.php',
+            query: {'period': p.key}));
+        expect(other?.periods.singleWhere((x) => x.selected).key, p.key);
+      }
     });
   });
 
