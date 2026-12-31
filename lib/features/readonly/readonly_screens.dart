@@ -1178,7 +1178,7 @@ class SoftwareScreen extends StatelessWidget {
   Widget build(BuildContext context) => _SearchList(
         module: 'software',
         title: 'Software',
-        icon: Icons.apps_outlined,
+        icon: Icons.widgets_outlined,
         searchHint: 'Search software…',
         archivedField: 'software_archived_at',
         searchHaystack: (r) =>
@@ -1188,7 +1188,7 @@ class SoftwareScreen extends StatelessWidget {
           return ListTile(
             onTap: () =>
                 c.push('/software/${toInt(r['software_id']) ?? 0}'),
-            leading: const CircleAvatar(child: Icon(Icons.apps_outlined)),
+            leading: const CircleAvatar(child: Icon(Icons.widgets_outlined)),
             title: Text(str(r['software_name']) ?? '(unnamed)'),
             subtitle: Text([
               str(r['software_version']),
@@ -1211,7 +1211,7 @@ class SoftwareDetailScreen extends StatelessWidget {
         module: 'software',
         idField: 'software_id',
         id: id,
-        icon: Icons.apps_outlined,
+        icon: Icons.widgets_outlined,
         fallbackTitle: 'Software',
         titleFor: (r) {
           final n = str(r['software_name']);
@@ -1449,7 +1449,7 @@ class _VendorRelations extends ConsumerWidget {
           for (var i = 0; i < items.length; i++) ...[
             if (i > 0) const Divider(height: 1),
             ListTile(
-              leading: const Icon(Icons.apps_outlined),
+              leading: const Icon(Icons.widgets_outlined),
               title: Text(str(items[i]['software_name']) ?? '(unnamed)'),
               subtitle: Text([
                 str(items[i]['software_version']),

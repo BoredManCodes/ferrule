@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'core/api/itflow_web_client.dart';
 import 'core/api/providers.dart';
 import 'core/api/server_trust.dart';
 import 'core/auth/api_key_provisioning.dart';
@@ -12,6 +11,7 @@ import 'core/auth/mfa_bridge.dart';
 import 'core/auth/mfa_prompt_dialog.dart';
 import 'core/router.dart';
 import 'core/settings/app_settings.dart';
+import 'core/settings/branding.dart';
 import 'core/storage/secure_store.dart';
 import 'core/settings/ui_prefs.dart';
 import 'core/theme.dart';
@@ -51,8 +51,7 @@ class _FerruleAppState extends ConsumerState<FerruleApp> {
       if (ctx == null || !ctx.mounted) return false;
       return showCertificateDialog(ctx, cert);
     };
-    // After login, opportunistically scrape the ITFlow instance's accent color
-    // so the app re-skins to match. Only when the user has chosen "auto".
+    // After login, pick up the company name and accent colour from ITFlow.
     ref.listenManual<AsyncValue<Credentials?>>(credentialsProvider,
         (prev, next) {
       final c = next.value;
@@ -99,7 +98,7 @@ class _FerruleAppState extends ConsumerState<FerruleApp> {
   /// accent scrape doesn't race the login that just finished provisioning
   /// the API key.
   Future<void> _onNewCredentials(Credentials c) async {
-    await _maybeRefreshBranding();
+    await ref.read(brandingProvider.notifier).detect();
     await _maybeRotateApiKey(c);
   }
 
@@ -117,54 +116,6 @@ class _FerruleAppState extends ConsumerState<FerruleApp> {
     // redundant recursive rotation/branding check.
     _lastSeenCreds = updated;
     await ref.read(credentialsProvider.notifier).save(updated);
-  }
-
-  Future<void> _maybeRefreshBranding() async {
-    // One retry: this runs automatically right after login (often right on
-    // the heels of the API-key provisioning login), so a single transient
-    // failure there would otherwise leave the user stuck with the default
-    // theme until they found the manual "Re-detect from ITFlow" button.
-    final ok = await _tryRefreshBranding();
-    if (!ok) {
-      await Future.delayed(const Duration(seconds: 3));
-      await _tryRefreshBranding();
-    }
-  }
-
-  /// Returns true if the branding fetch completed without throwing (not
-  /// whether it actually found an accent/name — an instance with no
-  /// detectable accent class still "succeeds").
-  Future<bool> _tryRefreshBranding() async {
-    final settings = ref.read(appSettingsProvider).value;
-    if (settings == null) return false;
-    final creds = ref.read(credentialsProvider).value;
-    if (creds == null) return false;
-    // Use the configured web client if web creds are set; otherwise build a
-    // throwaway one with empty creds so we can still scrape the public
-    // login.php (company name lives there and the agent-page lookup that
-    // needs auth will just fail silently inside fetchInstanceBranding).
-    final web = ref.read(itflowWebClientProvider) ??
-        ItflowWebClient(
-          baseUrl: creds.instanceUrl,
-          email: '',
-          password: '',
-        );
-    try {
-      final b = await web.fetchInstanceBranding();
-      if (b.accent != null && settings.accentMode == 'auto') {
-        await ref
-            .read(appSettingsProvider.notifier)
-            .setCachedInstanceAccent(b.accent!);
-      }
-      if (b.name != null) {
-        await ref
-            .read(appSettingsProvider.notifier)
-            .setCachedInstanceName(b.name!);
-      }
-      return true;
-    } catch (_) {
-      return false;
-    }
   }
 
   @override

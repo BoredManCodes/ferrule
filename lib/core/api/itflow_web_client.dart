@@ -270,17 +270,15 @@ class ItflowWebClient {
   /// Probes the agent UI for the AdminLTE accent color name (e.g. "pink",
   /// "blue"). ITFlow applies this via `accent-<name>` on the `<body>`. Returns
   /// null if the page didn't render or the class wasn't found.
-  Future<String?> fetchInstanceAccent() async {
-    final b = await fetchInstanceBranding();
-    return b.accent;
-  }
-
   /// Fetches the configured company name (from login.php, no auth required)
   /// and the AdminLTE accent color (from an authenticated agent page — the
   /// login page doesn't carry the `accent-<name>` body class).
-  Future<({String? accent, String? name})> fetchInstanceBranding() async {
+  /// `refused` means ITFlow turned the login down, so don't just try again.
+  Future<({String? accent, String? name, bool refused})>
+      fetchInstanceBranding() async {
     String? name;
     String? accent;
+    var refused = false;
 
     // 1. Login page: cheap, public, and ITFlow renders the configured
     //    `config_login_company_name` as the title prefix.
@@ -332,11 +330,12 @@ class ItflowWebClient {
           /* try next */
         }
       }
-    } catch (_) {
-      /* keep whatever we got from login.php */
+    } catch (e) {
+      // Keep whatever we got from login.php.
+      refused = e is ApiException;
     }
 
-    return (accent: accent, name: name);
+    return (accent: accent, name: name, refused: refused);
   }
 
   /// AdminLTE 3 builds put `accent-<name>` on the body; AdminLTE 4 builds

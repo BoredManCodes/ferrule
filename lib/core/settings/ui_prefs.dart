@@ -28,7 +28,7 @@ const navCatalog = <NavDest>[
   NavDest('/domains', Icons.dns_outlined, Icons.dns, 'Domains'),
   NavDest('/locations', Icons.location_on_outlined, Icons.location_on, 'Locations'),
   NavDest('/networks', Icons.lan_outlined, Icons.lan, 'Networks'),
-  NavDest('/software', Icons.apps_outlined, Icons.apps, 'Software'),
+  NavDest('/software', Icons.widgets_outlined, Icons.widgets, 'Software'),
   NavDest('/vendors', Icons.store_outlined, Icons.store, 'Vendors'),
   NavDest('/products', Icons.shopping_bag_outlined, Icons.shopping_bag, 'Products'),
   NavDest('/invoices', Icons.receipt_long_outlined, Icons.receipt_long, 'Invoices'),

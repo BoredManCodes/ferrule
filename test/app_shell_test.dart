@@ -44,10 +44,11 @@ double _scroll(WidgetTester tester) => tester
 
 void main() {
   for (final (name, size, least) in [
-    ('iPad 12.9 upright', const Size(1024, 1366), 16),
-    ('iPad 12.9 sideways', const Size(1366, 1024), 12),
-    ('small tablet upright', const Size(800, 1280), 15),
-    ('small tablet sideways', const Size(1280, 800), 9),
+    ('iPad 12.9 upright', const Size(1024, 1366), 20),
+    ('iPad 12.9 sideways', const Size(1366, 1024), 15),
+    ('iPad 12.9 sideways, More Space', const Size(1590, 1192), 18),
+    ('small tablet upright', const Size(800, 1280), 19),
+    ('small tablet sideways', const Size(1280, 800), 12),
   ]) {
     testWidgets('$name fills the side bar without scrolling', (tester) async {
       await _open(tester, size);
@@ -65,6 +66,12 @@ void main() {
     final rail = _rail(tester);
     expect((rail.destinations[rail.selectedIndex!].label as Text).data,
         'Clients');
+  });
+
+  testWidgets('the side bar line stays out of the status bar', (tester) async {
+    tester.view.padding = const FakeViewPadding(top: 24);
+    await _open(tester, const Size(1024, 1366));
+    expect(tester.getRect(find.byType(VerticalDivider)).top, 24);
   });
 
   testWidgets('large text still fits', (tester) async {

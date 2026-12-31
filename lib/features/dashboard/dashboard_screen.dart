@@ -67,15 +67,9 @@ class DashboardScreen extends ConsumerWidget {
             Text('Overview',
                 style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 12),
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 2,
-              childAspectRatio: 1.4,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
+            OverviewGrid(
               children: [
-                _StatCard(
+                StatCard(
                   title: 'Open Tickets',
                   icon: Icons.confirmation_number_outlined,
                   value: tickets.whenOrNull(
@@ -85,7 +79,7 @@ class DashboardScreen extends ConsumerWidget {
                   onTap: () => context.go('/tickets'),
                   color: Colors.orange,
                 ),
-                _StatCard(
+                StatCard(
                   title: 'Assets',
                   icon: Icons.devices_other_outlined,
                   value: assets.whenOrNull(
@@ -95,7 +89,7 @@ class DashboardScreen extends ConsumerWidget {
                   onTap: () => context.go('/assets'),
                   color: Colors.blue,
                 ),
-                _StatCard(
+                StatCard(
                   title: 'Credentials',
                   icon: Icons.vpn_key_outlined,
                   value: credentials.whenOrNull(
@@ -107,7 +101,7 @@ class DashboardScreen extends ConsumerWidget {
                   onTap: () => context.go('/credentials'),
                   color: Colors.purple,
                 ),
-                _StatCard(
+                StatCard(
                   title: 'Clients',
                   icon: Icons.business_outlined,
                   value: clients.whenOrNull(
@@ -233,14 +227,43 @@ class _TripQuickAction extends ConsumerWidget {
   }
 }
 
-class _StatCard extends StatelessWidget {
+/// Two cards a row on phones. Tablets get all four in one row at a fixed
+/// height, since cards that keep their shape grow to half the screen.
+class OverviewGrid extends StatelessWidget {
+  final List<Widget> children;
+
+  const OverviewGrid({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 600;
+      return GridView(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: wide ? 4 : 2,
+          childAspectRatio: 1.4,
+          mainAxisExtent:
+              wide ? 84 + MediaQuery.textScalerOf(context).scale(64) : null,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+        ),
+        children: children,
+      );
+    });
+  }
+}
+
+class StatCard extends StatelessWidget {
   final String title;
   final IconData icon;
   final String value;
   final VoidCallback onTap;
   final Color color;
 
-  const _StatCard({
+  const StatCard({
+    super.key,
     required this.title,
     required this.icon,
     required this.value,
@@ -280,9 +303,14 @@ class _StatCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(value,
-                      style: Theme.of(context).textTheme.headlineMedium),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(value,
+                        style: Theme.of(context).textTheme.headlineMedium),
+                  ),
                   Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color:
                                 Theme.of(context).colorScheme.onSurfaceVariant,

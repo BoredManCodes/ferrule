@@ -37,7 +37,12 @@ class AppShell extends ConsumerWidget {
               builder: (context, box) =>
                   _rail(context, box.maxHeight, prefs, location),
             ),
-            const VerticalDivider(width: 1),
+            // Starts below the status bar, or it cuts through the date on iPad.
+            Padding(
+              padding:
+                  EdgeInsets.only(top: MediaQuery.of(context).padding.top),
+              child: const VerticalDivider(width: 1),
+            ),
             Expanded(
               child: Column(
                 children: [
@@ -79,7 +84,8 @@ class AppShell extends ConsumerWidget {
   Widget _rail(
       BuildContext context, double height, UiPrefs prefs, String location) {
     final media = MediaQuery.of(context);
-    final itemHeight = 56 + media.textScaler.scale(16);
+    // Icon, label and gaps, as NavigationRail lays them out.
+    final itemHeight = 48 + media.textScaler.scale(16);
     final room = height - media.padding.vertical - 16;
     final extra = (room / itemHeight).floor() - prefs.barDests.length - 1;
     final dests = [

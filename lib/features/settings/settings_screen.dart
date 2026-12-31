@@ -10,6 +10,7 @@ import '../../core/auth/api_key_provisioning.dart';
 import '../../core/auth/app_lock.dart';
 import '../../core/sentry/sentry_config.dart';
 import '../../core/settings/app_settings.dart';
+import '../../core/settings/branding.dart';
 import '../../core/settings/crash_consent.dart';
 import '../../core/usage/usage.dart';
 import '../../core/settings/ui_prefs.dart';
@@ -639,22 +640,44 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-class _AccentTiles extends ConsumerWidget {
+class _AccentTiles extends ConsumerStatefulWidget {
   final AppSettings settings;
   final bool web;
   const _AccentTiles({required this.settings, required this.web});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AccentTiles> createState() => _AccentTilesState();
+}
+
+class _AccentTilesState extends ConsumerState<_AccentTiles> {
+  @override
+  void initState() {
+    super.initState();
+    final s = widget.settings;
+    if (widget.web &&
+        s.accentMode == 'auto' &&
+        s.cachedInstanceAccent == null &&
+        ref.read(brandingProvider) == BrandingStatus.idle) {
+      ref.read(brandingProvider.notifier).detect();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = widget.settings;
+    final web = widget.web;
+    final status = ref.watch(brandingProvider);
     final isAuto = settings.accentMode == 'auto';
     final current = settings.effectiveSeedColor;
     final subtitleParts = <String>[];
     if (isAuto) {
       subtitleParts.add('Auto');
-      if (settings.cachedInstanceAccent != null) {
+      if (status == BrandingStatus.detecting) {
+        subtitleParts.add('detecting…');
+      } else if (settings.cachedInstanceAccent != null) {
         subtitleParts.add('${settings.cachedInstanceAccent} (from ITFlow)');
       } else if (web) {
-        subtitleParts.add('detecting…');
+        subtitleParts.add('not found, using default');
       } else {
         subtitleParts.add('using default — set Web Session credentials to detect');
       }
@@ -692,26 +715,23 @@ class _AccentTiles extends ConsumerWidget {
             child: Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                onPressed: web
+                onPressed: web && status != BrandingStatus.detecting
                     ? () async {
-                        final c =
-                            ref.read(itflowWebClientProvider);
-                        if (c == null) return;
-                        final accent = await c.fetchInstanceAccent();
-                        if (accent != null) {
-                          await ref
-                              .read(appSettingsProvider.notifier)
-                              .setCachedInstanceAccent(accent);
-                        }
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(accent == null
-                                  ? 'Could not detect instance accent.'
-                                  : 'Detected accent: $accent'),
-                            ),
-                          );
-                        }
+                        await ref.read(brandingProvider.notifier).detect();
+                        if (!context.mounted) return;
+                        final failed = ref.read(brandingProvider) ==
+                            BrandingStatus.failed;
+                        final accent = ref
+                            .read(appSettingsProvider)
+                            .value
+                            ?.cachedInstanceAccent;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(failed
+                                ? 'Could not detect instance accent.'
+                                : 'Detected accent: $accent'),
+                          ),
+                        );
                       }
                     : null,
                 icon: const Icon(Icons.refresh),
