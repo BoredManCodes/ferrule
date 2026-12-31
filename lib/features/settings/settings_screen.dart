@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -469,25 +470,28 @@ class _AboutDialog extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton.tonalIcon(
-              onPressed: () => launchUrl(
-                Uri.parse('https://donate.stripe.com/9B65kE1zZdJf08d51S14400'),
-                mode: LaunchMode.externalApplication,
-              ),
-              icon: const Icon(Icons.favorite_outline, size: 16),
-              label: const Text('Support development'),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Ferrule is free and unaffiliated with ITFlow. If it saves you time, a small tip keeps it maintained.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+          // Apple only allows tips to developers through in-app purchase.
+          if (defaultTargetPlatform != TargetPlatform.iOS) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.tonalIcon(
+                onPressed: () => launchUrl(
+                  Uri.parse('https://donate.stripe.com/9B65kE1zZdJf08d51S14400'),
+                  mode: LaunchMode.externalApplication,
                 ),
-          ),
-          const SizedBox(height: 20),
+                icon: const Icon(Icons.favorite_outline, size: 16),
+                label: const Text('Support development'),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Ferrule is free and unaffiliated with ITFlow. If it saves you time, a small tip keeps it maintained.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+            ),
+            const SizedBox(height: 20),
+          ],
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(

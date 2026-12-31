@@ -190,3 +190,9 @@ class ArchivedBadge extends StatelessWidget {
         visualDensity: VisualDensity.compact,
       );
 }
+
+/// Where a share sheet should point. iPads refuse to open one without it.
+Rect? shareOrigin(BuildContext context) {
+  final box = context.findRenderObject() as RenderBox?;
+  return box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+}

@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/usage/usage.dart';
+import '../../core/widgets.dart';
 
 /// A file on the phone, picked to send to ITFlow.
 class PickedFile {
@@ -141,7 +142,9 @@ Future<void> saveOrShare(
       await dir.create(recursive: true);
       final file = File('${dir.path}/$safe');
       await file.writeAsBytes(bytes, flush: true);
-      await Share.shareXFiles([XFile(file.path)]);
+      if (!context.mounted) return;
+      await Share.shareXFiles([XFile(file.path)],
+          sharePositionOrigin: shareOrigin(context));
     } else {
       final saved =
           await FilePicker.platform.saveFile(fileName: safe, bytes: bytes);

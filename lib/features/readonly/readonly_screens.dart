@@ -2093,6 +2093,7 @@ class _InvoicePdfButtonState extends ConsumerState<_InvoicePdfButton> {
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'application/pdf')],
         subject: 'Invoice #${widget.invoiceId}',
+        sharePositionOrigin: shareOrigin(context),
       );
     } catch (e) {
       if (!mounted) return;
@@ -2338,6 +2339,7 @@ class _QuotePdfButtonState extends ConsumerState<_QuotePdfButton> {
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'application/pdf')],
         subject: 'Quote #${widget.quoteId}',
+        sharePositionOrigin: shareOrigin(context),
       );
     } catch (e) {
       if (!mounted) return;

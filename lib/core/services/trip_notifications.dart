@@ -47,6 +47,13 @@ class TripNotifications {
       ));
     }
 
+    try {
+      await _plugin
+          .resolvePlatformSpecificImplementation<
+              IOSFlutterLocalNotificationsPlugin>()
+          ?.requestPermissions(alert: true);
+    } catch (_) {/* user denied */}
+
     _initialized = true;
   }
 

@@ -12,6 +12,7 @@ import '../../core/api/api_response.dart';
 import '../../core/api/itflow_web_client.dart';
 import '../../core/api/providers.dart';
 import '../../core/auth/api_key_provisioning.dart';
+import '../../core/widgets.dart';
 import '../expenses/expense_form_data.dart' show NamedOption;
 
 /// Admins: make a setup code so a technician's app can connect without an
@@ -209,16 +210,11 @@ class _SetupCodeScreenState extends ConsumerState<SetupCodeScreen> {
   }
 }
 
-Rect? _shareOrigin(BuildContext context) {
-  final box = context.findRenderObject() as RenderBox?;
-  return box == null ? null : box.localToGlobal(Offset.zero) & box.size;
-}
-
 Future<void> _shareText(BuildContext context, SetupCode code) async {
   await Share.share(
     code.shareText(),
     subject: 'Ferrule setup code',
-    sharePositionOrigin: _shareOrigin(context),
+    sharePositionOrigin: shareOrigin(context),
   );
 }
 
@@ -253,6 +249,6 @@ Future<void> _sharePicture(BuildContext context, SetupCode code) async {
     text: 'Ferrule setup code for ${code.agentName}. In Ferrule choose '
         '"I have a setup code", then "Pick picture". Delete this once you are '
         'signed in.',
-    sharePositionOrigin: _shareOrigin(context),
+    sharePositionOrigin: shareOrigin(context),
   );
 }

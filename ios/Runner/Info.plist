@@ -13,7 +13,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>ferrule</string>
+	<string>Ferrule</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -45,6 +45,14 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Ferrule uses the camera to scan asset barcodes and setup codes, and to take photos for tickets, files and expense receipts.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Ferrule uses the photos you pick to attach them to tickets, files and expenses, or to read a setup code.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Ferrule uses Face ID to unlock the app.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Ferrule connects to your ITFlow server when it is on your local network.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Ferrule records your starting and ending location so it can fill in the source, destination and miles when you log a trip. Location is captured only while a trip is active.</string>
 </dict>
