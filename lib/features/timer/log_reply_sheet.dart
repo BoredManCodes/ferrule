@@ -193,7 +193,11 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
               ),
             );
       }
-      await ref.read(activeTimerProvider.notifier).discard();
+      // A plain reply has nothing to do with the timer, which may be running
+      // on this ticket or another.
+      if (!widget.replyOnly) {
+        await ref.read(activeTimerProvider.notifier).discard();
+      }
       if (postToItflow) {
         ref.invalidate(ticketsProvider);
         ref.invalidate(ticketProvider(widget.ticketId));

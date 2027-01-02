@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2 - 2027-01-02
+
+- Fixed: replying from a ticket stopped and lost the running timer.
+- Fixed: an error after closing the reply box on a long ticket.
+
 ## 1.3.1 - 2027-01-02
 
 - Ticket history: when a ticket was closed, reassigned or changed, shown between the replies. Needs your ITFlow login and ITFlow from mid December 2026 or newer.

@@ -504,6 +504,9 @@ class _Actions extends ConsumerWidget {
                 replyOnly: true,
               ),
             );
+            // The keyboard can push this row off screen, and the list drops it.
+            // The sheet has refreshed the ticket itself if it posted.
+            if (!context.mounted) return;
             ref.invalidate(ticketRepliesProvider(ticket.id));
             ref.invalidate(ticketPageProvider(ticket.id));
           },
