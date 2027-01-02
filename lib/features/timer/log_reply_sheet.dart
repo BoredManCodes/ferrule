@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/providers.dart';
 import '../../core/widgets/ai_reword_button.dart';
+import '../ai/ai_repository.dart';
+import '../ai/html_text.dart';
 import '../files/file_actions.dart';
 import '../files/ticket_attachments.dart';
 import '../files/ticket_files.dart';
@@ -44,6 +46,13 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
   bool _busy = false;
   String? _error;
   List<PickedFile> _files = const [];
+  bool _drafting = false;
+
+  /// What was typed before the AI wrote over it.
+  String? _beforeDraft;
+
+  /// The reply type the text was drafted for.
+  int? _draftedFor;
   bool _timeExpanded = false; // reply-only: collapsed until user taps
 
   // ITFlow's own reply-form values.
@@ -86,6 +95,34 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
     if (mounted) setState(() => _files = [..._files, ...picked]);
   }
 
+  Future<void> _draft() async {
+    final ai = ref.read(aiRepositoryProvider);
+    if (ai == null) return;
+    final notes = _reply.text;
+    final type = _replyType;
+    setState(() {
+      _drafting = true;
+      _error = null;
+    });
+    try {
+      final html = await ai.draft(
+        widget.ticketId,
+        notes: typedToHtml(notes),
+        type: switch (type) { 0 => 'internal', 1 => 'public', _ => 'email' },
+      );
+      if (!mounted) return;
+      setState(() {
+        _beforeDraft = notes;
+        _draftedFor = type;
+        _reply.text = htmlToText(html);
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(e));
+    } finally {
+      if (mounted) setState(() => _drafting = false);
+    }
+  }
+
   Future<void> _submit({required bool postToItflow}) async {
     if (!postToItflow && _files.isNotEmpty) {
       setState(() => _error =
@@ -118,7 +155,7 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
             hours: h,
             minutes: m,
             seconds: s,
-            replyText: _reply.text,
+            replyText: typedToHtml(_reply.text),
             replyType: _replyType,
             attachments: _files,
           );
@@ -126,7 +163,7 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
           final result = await ref.read(ticketRepositoryProvider).addReply(
                 ticketId: widget.ticketId,
                 clientId: clientId,
-                body: _reply.text,
+                body: typedToHtml(_reply.text),
                 replyType: _replyType,
                 // Only send a status when it changes; the API refuses some
                 // current statuses (e.g. New) as a reply's status.
@@ -201,6 +238,9 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
   @override
   Widget build(BuildContext context) {
     final hasWeb = ref.watch(itflowWebClientProvider) != null;
+    final canDraft =
+        hasWeb && (ref.watch(aiEditorConfigProvider).value?.draft ?? false);
+    final waiting = _busy || _drafting;
     // REST can handle Internal + Public-no-email without web creds. Submit
     // is only truly disabled when the user picked Public + email AND there
     // are no web creds to fall back on.
@@ -245,7 +285,8 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
               if (!widget.replyOnly) const SizedBox(height: 16),
               TextField(
                 controller: _reply,
-                maxLines: 5,
+                readOnly: _drafting,
+                maxLines: widget.replyOnly ? 12 : 5,
                 minLines: widget.replyOnly ? 4 : 3,
                 autofocus: widget.replyOnly,
                 decoration: InputDecoration(
@@ -257,16 +298,54 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
               ),
               Wrap(
                 alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   if (hasWeb)
                     TextButton.icon(
-                      onPressed: _busy ? null : _attach,
+                      onPressed: waiting ? null : _attach,
                       icon: const Icon(Icons.attach_file, size: 18),
                       label: const Text('Attach'),
                     ),
-                  AiRewordButton(controller: _reply),
+                  if (canDraft)
+                    TextButton.icon(
+                      onPressed: waiting ? null : _draft,
+                      icon: _drafting
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.edit_note, size: 18),
+                      label: Text(_drafting ? 'Drafting…' : 'AI draft'),
+                    ),
+                  if (!_drafting)
+                    AiRewordButton(
+                      controller: _reply,
+                      ticketReply: true,
+                      onBusy: (v) => setState(() => _busy = v),
+                    ),
+                  if (_beforeDraft != null && !_drafting)
+                    TextButton.icon(
+                      onPressed: () => setState(() {
+                        _reply.text = _beforeDraft!;
+                        _beforeDraft = null;
+                        _draftedFor = null;
+                      }),
+                      icon: const Icon(Icons.undo, size: 18),
+                      label: const Text('Undo draft'),
+                    ),
                 ],
               ),
+              if (_draftedFor != null)
+                Text(
+                  _draftedFor == 0 && _replyType != 0
+                      ? 'This was drafted as an internal note, so it can have things in it the client shouldn\'t see. Draft it again, or check it before you post.'
+                      : 'Drafted by AI. Read it through before you post it.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: _draftedFor == 0 && _replyType != 0
+                            ? Theme.of(context).colorScheme.error
+                            : null,
+                      ),
+                ),
               if (_files.isNotEmpty)
                 Wrap(
                   spacing: 8,
@@ -349,7 +428,7 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
               const SizedBox(height: 20),
               if (widget.replyOnly)
                 FilledButton.icon(
-                  onPressed: _busy || !canSubmit
+                  onPressed: waiting || !canSubmit
                       ? null
                       : () => _submit(postToItflow: true),
                   icon: _busy
@@ -367,7 +446,7 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed:
-                            _busy ? null : () => _submit(postToItflow: false),
+                            waiting ? null : () => _submit(postToItflow: false),
                         icon: const Icon(Icons.save_outlined),
                         label: const Text('Save Locally'),
                       ),
@@ -375,7 +454,7 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: FilledButton.icon(
-                        onPressed: _busy || !canSubmit
+                        onPressed: waiting || !canSubmit
                             ? null
                             : () => _submit(postToItflow: true),
                         icon: _busy

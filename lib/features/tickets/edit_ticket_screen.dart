@@ -154,12 +154,17 @@ class _EditTicketScreenState extends ConsumerState<EditTicketScreen> {
                       labelText: 'Priority',
                       prefixIcon: Icon(Icons.flag_outlined),
                     ),
-                    items: const [
-                      DropdownMenuItem(value: 'Low', child: Text('Low')),
-                      DropdownMenuItem(value: 'Medium', child: Text('Medium')),
-                      DropdownMenuItem(value: 'High', child: Text('High')),
-                      DropdownMenuItem(
-                          value: 'Critical', child: Text('Critical')),
+                    items: [
+                      const DropdownMenuItem(value: 'Low', child: Text('Low')),
+                      const DropdownMenuItem(value: 'Medium', child: Text('Medium')),
+                      const DropdownMenuItem(value: 'High', child: Text('High')),
+                      const DropdownMenuItem(
+                          value: 'Urgent', child: Text('Urgent')),
+                      // One set by something else would break the menu.
+                      if (!const {'Low', 'Medium', 'High', 'Urgent'}
+                          .contains(_priority))
+                        DropdownMenuItem(
+                            value: _priority, child: Text(_priority)),
                     ],
                     onChanged: (v) =>
                         setState(() => _priority = v ?? 'Medium'),

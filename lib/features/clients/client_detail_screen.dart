@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/util.dart';
+import '../ai/ai_repository.dart';
+import '../ai/ai_sheets.dart';
 import '../../core/widgets.dart';
 import '../assets/asset_repository.dart';
 import '../contacts/contact_model.dart';
@@ -154,6 +156,9 @@ class _ClientBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final ai = ref.watch(aiRepositoryProvider);
+    final briefing =
+        ref.watch(briefingOfferedProvider(client.id)).value ?? false;
     final locationsAsync = ref.watch(clientLocationsProvider(client.id));
     final contactsAsync = ref.watch(contactsProvider);
     final ticketsAsync = ref.watch(ticketsProvider);
@@ -219,6 +224,29 @@ class _ClientBody extends ConsumerWidget {
                   (label: c.name ?? 'Contact', value: c.email!),
             ],
           ),
+          if (!client.archived)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.tonalIcon(
+                    onPressed: () =>
+                        context.push('/tickets/new?client_id=${client.id}'),
+                    icon: const Icon(Icons.add),
+                    label: const Text('New Ticket'),
+                  ),
+                  if (ai != null && briefing)
+                    OutlinedButton.icon(
+                      onPressed: () => showClientBriefing(
+                          context, ai, client.id, client.name ?? 'client'),
+                      icon: const Icon(Icons.auto_awesome),
+                      label: const Text('AI briefing'),
+                    ),
+                ],
+              ),
+            ),
           if (primaryLocation != null) ...[
             const SectionHeader('Primary Location'),
             _LocationCard(row: primaryLocation),

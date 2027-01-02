@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.0 - 2027-01-02
+
+- AI tools on tickets: summarize one, get a suggested category and priority, draft a reply, or write it up as a document or Knowledge Base article. Nothing is sent or saved until you say so.
+- AI reword can make text shorter, friendlier, more formal or plainer, fix only the spelling, or translate it.
+- AI briefing on a client, and AI review of documents and articles.
+- The AI tools use the AI set up in your ITFlow and need your ITFlow login. They show when your server has them.
+- Knowledge Base, under More: search, read, write and edit articles in Markdown.
+- New Ticket button on a client's page.
+- Fixed: line breaks in replies and new tickets were lost.
+- Fixed: choosing the top priority made a Medium ticket. It's now called Urgent, as in ITFlow.
+- The welcome tour shows real screenshots, with notes pointing at the buttons.
+
 ## 1.2.18 - 2026-12-31
 
 - Notifications from ITFlow, under the bell on Home. A dot shows when there's something for you, such as a ticket assigned to you.

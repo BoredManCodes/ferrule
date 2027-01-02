@@ -105,13 +105,21 @@ void _openLink(String? url) {
 class TicketHtml extends StatelessWidget {
   final String html;
   final EdgeInsets padding;
-  const TicketHtml({super.key, required this.html, required this.padding});
+
+  /// What it is, for the button that opens all of it.
+  final String what;
+  const TicketHtml({
+    super.key,
+    required this.html,
+    required this.padding,
+    this.what = 'email',
+  });
 
   @override
   Widget build(BuildContext context) {
     // There is no web view on Windows or in tests.
     if (WebViewPlatform.instance != null && needsWebView(html)) {
-      return _InlineEmail(html: html);
+      return _InlineEmail(html: html, what: what);
     }
     final scheme = Theme.of(context).colorScheme;
     return Padding(
@@ -148,7 +156,8 @@ class TicketHtml extends StatelessWidget {
 
 class _InlineEmail extends StatefulWidget {
   final String html;
-  const _InlineEmail({required this.html});
+  final String what;
+  const _InlineEmail({required this.html, required this.what});
 
   @override
   State<_InlineEmail> createState() => _InlineEmailState();
@@ -186,12 +195,14 @@ class _InlineEmailState extends State<_InlineEmail>
         if (height != null && (height > _maxInlineHeight || _zoom < 0.8))
           TextButton.icon(
             icon: const Icon(Icons.open_in_full, size: 18),
-            label: const Text('Show full email'),
+            label: Text('Show full ${widget.what}'),
             onPressed: () => Navigator.of(context, rootNavigator: true).push(
               MaterialPageRoute<void>(
                 fullscreenDialog: true,
                 builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('Email')),
+                  appBar: AppBar(
+                      title: Text(widget.what[0].toUpperCase() +
+                          widget.what.substring(1))),
                   body: SafeArea(
                       top: false,
                       child: _EmailView(html: widget.html, zoom: true)),

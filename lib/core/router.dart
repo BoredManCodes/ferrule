@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/ai/write_up.dart';
+import '../features/kb/kb_form_screen.dart';
+import '../features/kb/kb_screens.dart';
 import '../features/assets/asset_form_screen.dart';
 import '../features/assets/asset_detail_screen.dart';
 import '../features/assets/asset_scan_screen.dart';
@@ -137,6 +140,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                     TicketDetailScreen(id: int.parse(s.pathParameters['id']!)),
               ),
               GoRoute(
+                path: ':id/document',
+                builder: (_, s) => TicketDocumentScreen(
+                    ticketId: int.tryParse(s.pathParameters['id']!) ?? 0),
+              ),
+              GoRoute(
                 path: ':id/edit',
                 builder: (_, s) => EditTicketScreen(
                     ticketId: int.parse(s.pathParameters['id']!)),
@@ -256,6 +264,28 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: ':id',
                 builder: (_, s) => DocumentDetailScreen(
                     id: int.parse(s.pathParameters['id']!)),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/kb',
+            builder: (_, _) => const KbScreen(),
+            routes: [
+              GoRoute(
+                path: 'new',
+                builder: (_, s) => KbFormScreen(
+                  ticketId: int.tryParse(s.uri.queryParameters['ticket'] ?? ''),
+                ),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (_, s) => KbArticleScreen(
+                    id: int.tryParse(s.pathParameters['id']!) ?? 0),
+              ),
+              GoRoute(
+                path: ':id/edit',
+                builder: (_, s) => KbFormScreen(
+                    id: int.tryParse(s.pathParameters['id']!) ?? 0),
               ),
             ],
           ),

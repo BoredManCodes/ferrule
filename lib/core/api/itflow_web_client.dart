@@ -783,13 +783,16 @@ class ItflowWebClient {
 
   /// Posts [fields] (plus the session's CSRF token) to agent/post.php and
   /// throws the server's flash message if it refused.
-  Future<void> postAgentForm(Map<String, dynamic> fields,
+  ///
+  /// Returns where ITFlow went next, such as the page of what was added.
+  Future<String?> postAgentForm(Map<String, dynamic> fields,
       {String? referer}) async {
     final csrf = await _getCsrf();
-    await _postAgent(
+    final resp = await _postAgent(
       form: FormData.fromMap({...fields, 'csrf_token': csrf}),
       referer: referer ?? '$_root/agent/clients.php',
     );
+    return resp.headers.value('location');
   }
 
   /// Runs one of agent/post.php's GET actions (archive, delete, ...) with
@@ -878,72 +881,111 @@ class ItflowWebClient {
     return resp;
   }
 
-  /// Hits the web UI's AI reword endpoint (`/agent/ajax.php?ai_reword`).
-  /// Returns the reworded text. Throws [ApiException] on transport failure.
-  /// Returns the input unchanged if the server replies with its fallback
-  /// "Failed to get a response from the AI API." string (indicates the admin
-  /// hasn't configured a General-purpose AI model).
-  Future<String> rewordText(String text) async {
+  String ticketUrl(int id) => '$_root/agent/ticket.php?ticket_id=$id';
+
+  /// Asks one of agent/ajax.php's AI tools ([what], such as
+  /// `ai_ticket_summary`) and returns its JSON. Throws the server's own words
+  /// when it says no. The answer can take a minute or more.
+  Future<Map<String, dynamic>> askAi(
+    String what,
+    Map<String, dynamic> fields, {
+    bool json = false,
+    Map<String, dynamic> query = const {},
+  }) async {
     await _ensureLoggedIn();
-    Future<Response> doPost() => _dio.post(
+    Future<Response> ask() => _dio.post(
       '$_root/agent/ajax.php',
-      queryParameters: {'ai_reword': ''},
-      data: {'text': text},
+      queryParameters: {what: '', ...query},
+      data: fields,
       options: Options(
         headers: {
           'Referer': '$_root/agent/home.php',
           'X-Requested-With': 'XMLHttpRequest',
         },
-        contentType: 'application/json',
-        responseType: ResponseType.json,
+        contentType: json
+            ? 'application/json'
+            : Headers.formUrlEncodedContentType,
+        responseType: ResponseType.plain,
+        receiveTimeout: const Duration(minutes: 3),
         followRedirects: false,
         validateStatus: (s) => s != null && s < 500,
       ),
     );
-    var resp = await doPost();
-    final loc = resp.headers.value('location');
-    if (loc != null && loc.toLowerCase().contains('login.php')) {
-      _loggedIn = false;
-      _csrfToken = null;
-      await _ensureLoggedIn();
-      resp = await doPost();
-    }
-    if (resp.statusCode != null && resp.statusCode! >= 400) {
+    try {
+      var resp = await ask();
+      if (_sentToLogin(resp)) {
+        _loggedIn = false;
+        _csrfToken = null;
+        await _ensureLoggedIn();
+        resp = await ask();
+      }
+      final body = resp.data?.toString() ?? '';
+      Object? answer;
+      try {
+        answer = jsonDecode(body);
+      } catch (_) {}
+      if (answer is Map) {
+        final error = answer['error'] ?? answer['message'];
+        if (error is String && error.isNotEmpty) {
+          throw ApiException(error, statusCode: resp.statusCode);
+        }
+      }
+      if ((resp.statusCode ?? 0) >= 400) {
+        throw ApiException('ITFlow answered HTTP ${resp.statusCode}.',
+            statusCode: resp.statusCode);
+      }
+      if (answer is Map) return Map<String, dynamic>.from(answer);
+      // Servers from before October 2026 answer a summary with the HTML itself.
+      if (what == 'ai_ticket_summary' &&
+          body.trim().isNotEmpty &&
+          !body.contains('<html')) {
+        return {'html': body};
+      }
+      throw ApiException("Your ITFlow server doesn't have this yet.");
+    } on DioException catch (e) {
       throw ApiException(
-        'AI reword failed: HTTP ${resp.statusCode}',
-        statusCode: resp.statusCode,
+        e.type == DioExceptionType.receiveTimeout
+            ? 'The AI took too long to answer. Try again.'
+            : "Couldn't reach ITFlow. Try again.",
+        statusCode: e.response?.statusCode,
       );
     }
-    final data = resp.data;
-    String? out;
-    if (data is Map && data['error'] is String) {
-      // e.g. "No AI model is set up for General. Add one in Admin > AI Providers."
-      throw ApiException('AI reword unavailable: ${data['error']}');
-    }
-    if (data is Map) {
-      out = data['rewordedText']?.toString();
-    } else if (data is String) {
-      // Some servers return JSON-as-string; try a loose grab.
-      final m = RegExp(
-        r'"rewordedText"\s*:\s*"((?:[^"\\]|\\.)*)"',
-      ).firstMatch(data);
-      if (m != null) {
-        out = m
-            .group(1)!
-            .replaceAll(r'\"', '"')
-            .replaceAll(r'\\', r'\')
-            .replaceAll(r'\n', '\n');
-      }
-    }
-    if (out == null || out.isEmpty) {
-      throw ApiException('AI reword returned no text.');
+  }
+
+  /// Rewrites [text] with ITFlow's Reword. [tone] and [language] are the
+  /// server's own (see its `itflowAi` settings); older servers ignore them.
+  Future<String> rewordText(
+    String text, {
+    String tone = 'reword',
+    String language = '',
+    bool ticket = false,
+  }) async {
+    final answer = await askAi(
+      'ai_reword',
+      {'text': text, 'tone': tone, 'language': language},
+      json: true,
+      query: {if (ticket) 'use_case': 'Tickets'},
+    );
+    final out = answer['rewordedText']?.toString() ?? '';
+    if (out.trim().isEmpty) {
+      throw ApiException('The AI answered with nothing. Try again.');
     }
     if (out.trim() == 'Failed to get a response from the AI API.') {
       throw ApiException(
-        'AI reword unavailable — ITFlow admin needs to configure a General-purpose AI model.',
+        'AI reword is unavailable. An ITFlow admin needs to set up a General AI model.',
       );
     }
     return out;
+  }
+
+  /// [html] as Markdown, done by the server the way its own editor does.
+  Future<String> htmlToMarkdown(String html) async {
+    final answer = await askAi('html_to_markdown', {'html': html});
+    final markdown = answer['markdown'];
+    if (markdown is! String) {
+      throw ApiException("Your ITFlow server can't turn this into Markdown.");
+    }
+    return markdown;
   }
 
   /// Whether this client has a session, as far as it knows.

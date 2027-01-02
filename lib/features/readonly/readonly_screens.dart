@@ -14,6 +14,8 @@ import '../../core/api/providers.dart';
 import '../../core/list_filters.dart';
 import '../../core/util.dart';
 import '../../core/widgets.dart';
+import '../ai/ai_repository.dart';
+import '../ai/ai_sheets.dart';
 import '../clients/client_model.dart';
 import '../clients/client_repository.dart';
 import '../contacts/contact_model.dart';
@@ -794,6 +796,27 @@ class DocumentsScreen extends StatelessWidget {
       );
 }
 
+class _DocumentReviewButton extends ConsumerWidget {
+  final int id;
+  final int clientId;
+  const _DocumentReviewButton({required this.id, required this.clientId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ai = ref.watch(aiRepositoryProvider);
+    final offered = ref
+            .watch(documentReviewOfferedProvider((id: id, clientId: clientId)))
+            .value ??
+        false;
+    if (ai == null || !offered) return const SizedBox.shrink();
+    return IconButton(
+      tooltip: 'Review with AI',
+      icon: const Icon(Icons.auto_awesome),
+      onPressed: () => showAiReview(context, () => ai.reviewDocument(id)),
+    );
+  }
+}
+
 class DocumentDetailScreen extends StatelessWidget {
   final int id;
   const DocumentDetailScreen({super.key, required this.id});
@@ -807,6 +830,10 @@ class DocumentDetailScreen extends StatelessWidget {
         fallbackTitle: 'Document',
         titleFor: (r) => str(r['document_name']),
         subtitleFor: (r) => str(r['document_description']),
+        appBarActions: (_, r) => [
+          _DocumentReviewButton(
+              id: id, clientId: toInt(r['document_client_id']) ?? 0),
+        ],
         headerTrailing: (_, r) {
           return Row(
             mainAxisSize: MainAxisSize.min,

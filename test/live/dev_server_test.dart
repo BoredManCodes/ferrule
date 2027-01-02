@@ -21,6 +21,8 @@ import 'package:ferrule/core/api/itflow_web_client.dart';
 import 'package:ferrule/core/api/providers.dart';
 import 'package:ferrule/core/auth/api_key_provisioning.dart';
 import 'package:ferrule/core/storage/secure_store.dart';
+import 'package:ferrule/features/ai/ai_repository.dart';
+import 'package:ferrule/features/ai/html_text.dart';
 import 'package:ferrule/features/assets/asset_repository.dart';
 import 'package:ferrule/features/banners/agent_banners.dart';
 import 'package:ferrule/features/clients/client_repository.dart';
@@ -29,6 +31,7 @@ import 'package:ferrule/features/dashboard/itflow_dashboard.dart';
 import 'package:ferrule/features/files/file_actions.dart';
 import 'package:ferrule/features/files/files_repository.dart';
 import 'package:ferrule/features/invoices/quick_pay.dart';
+import 'package:ferrule/features/kb/kb_repository.dart';
 import 'package:ferrule/features/notifications/notice.dart';
 import 'package:ferrule/features/tickets/reply_model.dart';
 import 'package:ferrule/features/tickets/ticket_repository.dart';
@@ -603,14 +606,180 @@ void main() {
       final q = await web.downloadQuotePdf(quoteId);
       expect(String.fromCharCodes(q.take(5)), '%PDF-');
     });
+  });
 
-    test('AI reword: text back, or the server\'s reason', () async {
+  // Needs an AI model on the server. A stand-in one will do: these check what
+  // ITFlow does with an answer, not how good the answer is.
+  group('AI tools', skip: !_live, () {
+    late AiRepository ai;
+    late bool ready;
+    setUpAll(() async {
+      if (!_live) return;
+      ai = AiRepository(web);
+      ready = parseAiEditorConfig(await web.fetchAgentHtml('index.php')).draft;
+    });
+    bool skipped() {
+      if (!ready) markTestSkipped('No AI model on this server');
+      return !ready;
+    }
+
+    test('reword: text back, or the server\'s reason', () async {
       try {
-        final out = await web.rewordText('this are a test');
-        expect(out, isNotEmpty);
+        expect(await web.rewordText('this are a test', tone: 'shorter'),
+            isNotEmpty);
       } on ApiException catch (e) {
         expect(e.message, contains('AI'));
       }
+    });
+
+    test('summary, saved as an internal note', () async {
+      if (skipped()) return;
+      final html = await ai.summary(ticketId);
+      await ai.saveSummaryNote(ticketId, html);
+      final replies =
+          await container.refresh(ticketRepliesProvider(ticketId).future);
+      expect(replies.first.type, ReplyType.internal);
+      expect(replies.first.bodyHtml, contains('AI summary'));
+    });
+
+    test('draft keeps its paragraphs once posted', () async {
+      if (skipped()) return;
+      final before =
+          (await container.refresh(ticketRepliesProvider(ticketId).future))
+              .length;
+      final text = htmlToText(
+          await ai.draft(ticketId, notes: 'fixed', type: 'internal'));
+      expect(text, contains('\n'));
+      expect(
+          (await container.refresh(ticketRepliesProvider(ticketId).future))
+              .length,
+          before);
+      await web.addTicketReply(
+        ticketId: ticketId,
+        clientId: clientId,
+        statusId: 2,
+        hours: 0,
+        minutes: 0,
+        seconds: 0,
+        replyText: typedToHtml(text),
+        replyType: 0,
+      );
+      final after =
+          await container.refresh(ticketRepliesProvider(ticketId).future);
+      expect(htmlToText(after.first.bodyHtml), text);
+    });
+
+    test('triage suggests, applies and dismisses', () async {
+      if (skipped()) return;
+      final t = await container.read(ticketRepositoryProvider).create(
+          subject: 'Triage $stamp',
+          details: 'Nobody has email',
+          priority: 'Urgent',
+          clientId: clientId);
+      Future<TicketAi> offered() =>
+          container.refresh(ticketAiProvider(t.id!).future);
+      expect((await offered()).triage, isTrue);
+      await ai.triage(t.id!);
+      final change = (await offered())
+          .suggestion!
+          .changes
+          .singleWhere((c) => c.field == 'priority');
+      expect(change.now, 'Urgent');
+      await ai.dismissTriage(t.id!);
+      expect((await offered()).suggestion, isNull);
+      await ai.triage(t.id!);
+      await ai.applyTriage(t.id!, ['priority']);
+      final now = await container.read(ticketRepositoryProvider).get(t.id!);
+      expect(now!.priority, change.to);
+    });
+
+    test('a ticket written up as a document, then reviewed', () async {
+      if (skipped()) return;
+      final place = await ai.documentPlace(ticketId);
+      expect(place.clientId, clientId);
+      final w = await ai.ticketDocument(ticketId);
+      expect(w.markdown, contains('## '));
+      await ai.saveDocument(
+          clientId: clientId,
+          fromTicketId: ticketId,
+          name: 'Write-up $stamp',
+          description: w.description,
+          markdown: w.markdown);
+      final docs = await api.get('documents', 'read',
+          query: {'client_id': clientId, 'limit': 500});
+      final doc = docs.rows
+          .singleWhere((d) => d['document_name'] == 'Write-up $stamp');
+      expect(doc['document_content'], contains('<h2'));
+      final id = int.parse('${doc['document_id']}');
+      expect(
+          await container.read(documentReviewOfferedProvider(
+              (id: id, clientId: clientId)).future),
+          isTrue);
+      final r = await ai.reviewDocument(id);
+      expect(r.verdict, isNotEmpty);
+    });
+
+    test('client briefing is offered and answers', () async {
+      if (skipped()) return;
+      expect(await container.read(briefingOfferedProvider(clientId).future),
+          isTrue);
+      expect(await ai.briefing(clientId, 30), isNotEmpty);
+    });
+
+    test('a ticket written up as an article', () async {
+      if (skipped()) return;
+      final w = await ai.ticketArticle(ticketId);
+      final kb = container.read(kbRepositoryProvider)!;
+      final id = await kb.createFromTicket(
+          ticketId,
+          KbDraft(
+              title: '${w.title} $stamp',
+              summary: w.description,
+              markdown: w.markdown,
+              published: false));
+      final a = (await kb.get(id!))!;
+      expect(a.published, isFalse);
+      expect(a.markdown, w.markdown);
+      expect((await ai.reviewArticle(id)).findings, isNotEmpty);
+    });
+  });
+
+  group('Knowledge Base', skip: !_live, () {
+    test('write, read back and change an article', () async {
+      final kb = container.read(kbRepositoryProvider)!;
+      final id = await kb.create(KbDraft(
+          title: 'Article $stamp',
+          summary: 'A test',
+          markdown: '# Steps\n\n1. One\n2. Two',
+          visibility: 'clients',
+          clientIds: [clientId]));
+      var a = (await kb.list()).singleWhere((a) => a.id == id);
+      expect(a.html, contains('<ol'));
+      expect(a.clientIds, [clientId]);
+      expect(a.published, isTrue);
+
+      // Without its text, what it says stays.
+      await kb.update(
+          id, KbDraft(title: 'Renamed $stamp', published: false));
+      a = (await kb.get(id))!;
+      expect(a.title, 'Renamed $stamp');
+      expect(a.markdown, '# Steps\n\n1. One\n2. Two');
+      expect(a.visibility, 'agents');
+      expect(a.published, isFalse);
+      await kb.categories();
+      await kb.tags('client');
+      await kb.tags('kb_article');
+    });
+
+    test('rich text turns into Markdown', () async {
+      final r = await api.post('kb_articles', 'create', body: {
+        'kb_article_title': 'Rich $stamp',
+        'kb_article_content': '<h2>Hi</h2><p>A <strong>b</strong></p>',
+      });
+      final kb = container.read(kbRepositoryProvider)!;
+      final a = (await kb.get(r.insertId!))!;
+      expect(a.markdown, isNull);
+      expect(await web.htmlToMarkdown(a.html), contains('**b**'));
     });
   });
 

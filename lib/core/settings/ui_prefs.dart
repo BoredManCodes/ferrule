@@ -24,6 +24,7 @@ const navCatalog = <NavDest>[
   NavDest('/clients', Icons.business_outlined, Icons.business, 'Clients'),
   NavDest('/contacts', Icons.contacts_outlined, Icons.contacts, 'Contacts'),
   NavDest('/documents', Icons.description_outlined, Icons.description, 'Documents'),
+  NavDest('/kb', Icons.menu_book_outlined, Icons.menu_book, 'Knowledge Base'),
   NavDest('/files', Icons.folder_outlined, Icons.folder, 'Files'),
   NavDest('/domains', Icons.dns_outlined, Icons.dns, 'Domains'),
   NavDest('/locations', Icons.location_on_outlined, Icons.location_on, 'Locations'),

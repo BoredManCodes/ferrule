@@ -1,24 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/ai/ai_repository.dart';
+import '../../features/ai/html_text.dart';
+import '../../features/files/file_actions.dart';
 import '../api/providers.dart';
 import '../usage/usage.dart';
 
-/// A compact button that calls the ITFlow web UI's AI reword endpoint and
-/// replaces the text in the given controller with the response.
+/// Rewrites what's in [controller] with ITFlow's Reword: as it is, in one of
+/// the server's tones, or in another language.
 ///
-/// Renders nothing if web (session) credentials aren't configured — the
-/// reword endpoint lives behind a logged-in agent session, not the API key.
+/// Renders nothing without a web login, or when the server says AI is off.
 class AiRewordButton extends ConsumerStatefulWidget {
   final TextEditingController controller;
-  final String label;
-  final bool dense;
+
+  /// Uses the server's model for ticket replies.
+  final bool ticketReply;
+
+  /// True while it waits, so the form can hold off saving.
+  final ValueChanged<bool>? onBusy;
 
   const AiRewordButton({
     super.key,
     required this.controller,
-    this.label = 'AI reword',
-    this.dense = false,
+    this.ticketReply = false,
+    this.onBusy,
   });
 
   @override
@@ -28,71 +34,111 @@ class AiRewordButton extends ConsumerStatefulWidget {
 class _AiRewordButtonState extends ConsumerState<AiRewordButton> {
   bool _busy = false;
 
-  Future<void> _run() async {
+  void _setBusy(bool on) {
+    if (!mounted) return;
+    setState(() => _busy = on);
+    widget.onBusy?.call(on);
+  }
+
+  Future<void> _run(String tone, {String language = ''}) async {
     final input = widget.controller.text;
     if (input.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Nothing to reword'),
-        duration: Duration(seconds: 2),
-      ));
+      showMessage(context, 'Nothing to reword');
       return;
     }
-    setState(() => _busy = true);
+    final web = ref.read(itflowWebClientProvider);
+    if (web == null) return;
+    _setBusy(true);
     try {
-      final web = ref.read(itflowWebClientProvider);
-      if (web == null) {
-        throw StateError(
-            'Web credentials not set. Add agent email + password in Settings to use AI reword.');
-      }
-      final out = await web.rewordText(input);
+      var out = await web.rewordText(input,
+          tone: tone, language: language, ticket: widget.ticketReply);
+      // It answers in HTML for some tones, which a plain text box would show
+      // as tags.
+      if (!looksLikeHtml(input) && looksLikeHtml(out)) out = htmlToText(out);
       Usage.action(UsageAction.aiReword);
       if (!mounted) return;
-      widget.controller.text = out;
-      widget.controller.selection =
-          TextSelection.collapsed(offset: out.length);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Text reworded'),
-        duration: Duration(seconds: 2),
+      if (widget.controller.text != input) {
+        showMessage(context, 'You changed the text, so it was left alone');
+        return;
+      }
+      widget.controller.value = TextEditingValue(
+        text: out,
+        selection: TextSelection.collapsed(offset: out.length),
+      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text('Text reworded'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () {
+            if (mounted) widget.controller.text = input;
+          },
+        ),
       ));
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(e.toString().replaceFirst('ApiException(null): ', '')),
-        duration: const Duration(seconds: 5),
-      ));
+      if (mounted) showMessage(context, errorText(e));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      _setBusy(false);
+    }
+  }
+
+  Future<void> _translate(List<String> languages) async {
+    final language = await showDialog<String>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: const Text('Translate into'),
+        children: [
+          for (final l in languages)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(c, l),
+              child: Text(l),
+            ),
+        ],
+      ),
+    );
+    if (language != null && mounted) {
+      await _run('translate', language: language);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final hasWeb = ref.watch(itflowWebClientProvider) != null;
-    if (!hasWeb) return const SizedBox.shrink();
-
-    final icon = _busy
-        ? const SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
-        : const Icon(Icons.auto_awesome, size: 16);
-
-    if (widget.dense) {
-      return IconButton(
-        tooltip: widget.label,
-        onPressed: _busy ? null : _run,
-        icon: icon,
-        visualDensity: VisualDensity.compact,
-      );
+    final config =
+        ref.watch(aiEditorConfigProvider).value ?? const AiEditorConfig();
+    if (!hasWeb || !(widget.ticketReply ? config.rewordTicket : config.reword)) {
+      return const SizedBox.shrink();
     }
-    return TextButton.icon(
-      onPressed: _busy ? null : _run,
-      icon: icon,
-      label: Text(widget.label),
-      style: TextButton.styleFrom(
-        visualDensity: VisualDensity.compact,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    final tones = {
+      for (final e in config.tones.entries)
+        if (e.key != 'translate' || config.languages.isNotEmpty) e.key: e.value,
+    };
+    return MenuAnchor(
+      menuChildren: [
+        for (final e in tones.entries)
+          MenuItemButton(
+            onPressed: () => e.key == 'translate'
+                ? _translate(config.languages)
+                : _run(e.key),
+            child: Text(e.value),
+          ),
+      ],
+      builder: (_, menu, _) => TextButton.icon(
+        onPressed: _busy
+            ? null
+            : tones.isEmpty
+                ? () => _run('reword')
+                : () => menu.isOpen ? menu.close() : menu.open(),
+        icon: _busy
+            ? const SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(Icons.auto_awesome, size: 16),
+        label: const Text('AI reword'),
+        style: TextButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        ),
       ),
     );
   }

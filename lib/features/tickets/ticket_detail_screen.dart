@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/util.dart';
+import '../ai/ai_repository.dart';
+import '../ai/ticket_ai.dart';
 import '../../core/widgets.dart';
 import '../clients/client_repository.dart';
 import '../files/ticket_attachments.dart';
@@ -80,6 +82,7 @@ class TicketDetailScreen extends ConsumerWidget {
               ref.invalidate(ticketProvider(id));
               ref.invalidate(ticketRepliesProvider(id));
               ref.invalidate(ticketAttachmentsProvider(id));
+              ref.invalidate(ticketAiProvider(id));
               ref.invalidate(clientBannersProvider(ticket.clientId ?? 0));
               ref.invalidate(globalBannersProvider);
             },
@@ -87,6 +90,7 @@ class TicketDetailScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               children: [
                 AgentBannerStrip(clientId: ticket.clientId),
+                TriageCard(ticketId: id),
                 _HeaderCard(ticket: ticket),
                 const SizedBox(height: 12),
                 _MetaCard(ticket: ticket),
@@ -226,6 +230,7 @@ class _PriorityBadge extends StatelessWidget {
     if (priority == null) return const SizedBox.shrink();
     Color color;
     switch (priority!.toLowerCase()) {
+      case 'urgent':
       case 'critical':
         color = Colors.red;
         break;
@@ -535,6 +540,7 @@ class _Actions extends ConsumerWidget {
             icon: const Icon(Icons.check),
             label: const Text('Resolve'),
           ),
+        TicketAiButton(ticket: ticket),
       ],
     );
   }

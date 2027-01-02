@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/widgets/ai_reword_button.dart';
+import '../ai/html_text.dart';
 import '../clients/client_model.dart';
 import '../clients/client_repository.dart';
 import '../contacts/contact_repository.dart';
@@ -40,7 +41,7 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
     try {
       final result = await ref.read(ticketRepositoryProvider).create(
             subject: _subjectController.text.trim(),
-            details: _detailsController.text.trim(),
+            details: typedToHtml(_detailsController.text.trim()),
             priority: _priority,
             billable: _billable,
             clientId: _clientId ?? 0,
@@ -173,7 +174,7 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
                 DropdownMenuItem(value: 'Low', child: Text('Low')),
                 DropdownMenuItem(value: 'Medium', child: Text('Medium')),
                 DropdownMenuItem(value: 'High', child: Text('High')),
-                DropdownMenuItem(value: 'Critical', child: Text('Critical')),
+                DropdownMenuItem(value: 'Urgent', child: Text('Urgent')),
               ],
               onChanged: (v) => setState(() => _priority = v ?? 'Medium'),
             ),
