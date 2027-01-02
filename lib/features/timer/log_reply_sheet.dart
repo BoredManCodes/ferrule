@@ -9,6 +9,7 @@ import '../ai/html_text.dart';
 import '../files/file_actions.dart';
 import '../files/ticket_attachments.dart';
 import '../files/ticket_files.dart';
+import '../tickets/ticket_history.dart';
 import '../tickets/ticket_repository.dart';
 import 'time_log_history.dart';
 import 'timer_state.dart';
@@ -197,6 +198,7 @@ class _LogReplySheetState extends ConsumerState<LogReplySheet> {
         ref.invalidate(ticketsProvider);
         ref.invalidate(ticketProvider(widget.ticketId));
         ref.invalidate(ticketRepliesProvider(widget.ticketId));
+        ref.invalidate(ticketPageProvider(widget.ticketId));
         ref.invalidate(ticketAttachmentsProvider(widget.ticketId));
       }
       if (!mounted) return;

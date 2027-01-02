@@ -6,6 +6,7 @@ import '../../core/api/providers.dart';
 import '../../core/widgets.dart';
 import '../../core/widgets/ai_reword_button.dart';
 import '../clients/client_repository.dart';
+import 'ticket_history.dart';
 import 'ticket_repository.dart';
 
 class EditTicketScreen extends ConsumerStatefulWidget {
@@ -69,6 +70,7 @@ class _EditTicketScreenState extends ConsumerState<EditTicketScreen> {
     setState(() => _busy = false);
     if (r.ok) {
       ref.invalidate(ticketProvider(widget.ticketId));
+      ref.invalidate(ticketPageProvider(widget.ticketId));
       ref.invalidate(ticketsProvider);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Ticket updated')),

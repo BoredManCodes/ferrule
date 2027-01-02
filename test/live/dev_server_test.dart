@@ -34,6 +34,7 @@ import 'package:ferrule/features/invoices/quick_pay.dart';
 import 'package:ferrule/features/kb/kb_repository.dart';
 import 'package:ferrule/features/notifications/notice.dart';
 import 'package:ferrule/features/tickets/reply_model.dart';
+import 'package:ferrule/features/tickets/ticket_history.dart';
 import 'package:ferrule/features/tickets/ticket_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -676,8 +677,10 @@ void main() {
           details: 'Nobody has email',
           priority: 'Urgent',
           clientId: clientId);
-      Future<TicketAi> offered() =>
-          container.refresh(ticketAiProvider(t.id!).future);
+      Future<TicketAi> offered() {
+        container.invalidate(ticketPageProvider(t.id!));
+        return container.read(ticketAiProvider(t.id!).future);
+      }
       expect((await offered()).triage, isTrue);
       await ai.triage(t.id!);
       final change = (await offered())
@@ -742,6 +745,42 @@ void main() {
       expect(a.markdown, w.markdown);
       expect((await ai.reviewArticle(id)).findings, isNotEmpty);
     });
+  });
+
+  test('ticket history sits between the replies', skip: !_live, () async {
+    final tickets = container.read(ticketRepositoryProvider);
+    final t = await tickets.create(
+        subject: 'History $stamp',
+        details: 'x',
+        priority: 'Low',
+        clientId: clientId);
+    final id = t.id!;
+    Future<void> note(String text) => web.addTicketReply(
+          ticketId: id,
+          clientId: clientId,
+          statusId: 2,
+          hours: 0,
+          minutes: 0,
+          seconds: 0,
+          replyText: text,
+          replyType: 0,
+        );
+    await note('first');
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    expect((await tickets.resolve(id, clientId: clientId)).ok, isTrue);
+    final replies = await container.refresh(ticketRepliesProvider(id).future);
+    final history = await container.refresh(ticketHistoryProvider(id).future);
+    expect(history.replyTimes.keys, containsAll(replies.map((r) => r.id)));
+    final thread = ticketThread(replies, history);
+    final resolved = thread.indexWhere((e) =>
+        e is List<TicketChange> &&
+        e.any((c) => c.text.toLowerCase().contains('resolved')));
+    final first = thread.indexWhere(
+        (e) => e is TicketReply && e.bodyHtml.contains('first'));
+    expect(resolved, isNonNegative);
+    expect(resolved, lessThan(first));
+    final at = (thread[resolved] as List<TicketChange>).first.at;
+    expect(DateTime.now().difference(at).inMinutes.abs(), lessThan(5));
   });
 
   group('Knowledge Base', skip: !_live, () {

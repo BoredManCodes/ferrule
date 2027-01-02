@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 - 2027-01-02
+
+- Ticket history: when a ticket was closed, reassigned or changed, shown between the replies. Needs your ITFlow login and ITFlow from mid December 2026 or newer.
+
 ## 1.3.0 - 2027-01-02
 
 - AI tools on tickets: summarize one, get a suggested category and priority, draft a reply, or write it up as a document or Knowledge Base article. Nothing is sent or saved until you say so.

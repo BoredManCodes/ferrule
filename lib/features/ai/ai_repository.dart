@@ -10,6 +10,7 @@ import 'package:html/parser.dart' as html_parser;
 import '../../core/api/api_response.dart';
 import '../../core/api/itflow_web_client.dart';
 import '../../core/api/providers.dart';
+import '../tickets/ticket_history.dart';
 
 /// What the website's editors are told about AI.
 class AiEditorConfig {
@@ -313,10 +314,8 @@ final aiEditorConfigProvider = FutureProvider<AiEditorConfig?>((ref) async {
 
 final ticketAiProvider =
     FutureProvider.autoDispose.family<TicketAi, int>((ref, id) async {
-  final web = ref.watch(itflowWebClientProvider);
-  if (web == null) return const TicketAi();
-  return parseTicketAi(await web
-      .fetchAgentHtml('agent/ticket.php', query: {'ticket_id': id}));
+  final page = await ref.watch(ticketPageProvider(id).future);
+  return page == null ? const TicketAi() : parseTicketAi(page);
 });
 
 Future<bool> _offers(

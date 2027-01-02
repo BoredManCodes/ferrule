@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../files/file_actions.dart';
+import '../tickets/ticket_history.dart';
 import '../tickets/ticket_model.dart';
 import '../tickets/ticket_repository.dart';
 import 'ai_repository.dart';
@@ -22,11 +23,16 @@ class _TicketAiButtonState extends ConsumerState<TicketAiButton> {
 
   int get _id => widget.ticket.id;
 
+  Future<TicketAi> _offeredNow() {
+    ref.invalidate(ticketPageProvider(_id));
+    return ref.read(ticketAiProvider(_id).future);
+  }
+
   Future<void> _triage(AiRepository ai) async {
     setState(() => _busy = true);
     try {
       await ai.triage(_id);
-      final after = await ref.refresh(ticketAiProvider(_id).future);
+      final after = await _offeredNow();
       if (!mounted) return;
       showMessage(
           context,
@@ -111,7 +117,7 @@ class _TriageCardState extends ConsumerState<TriageCard> {
       await what(ai);
       ref.invalidate(ticketProvider(widget.ticketId));
       ref.invalidate(ticketsProvider);
-      ref.invalidate(ticketAiProvider(widget.ticketId));
+      ref.invalidate(ticketPageProvider(widget.ticketId));
     } catch (e) {
       if (mounted) showMessage(context, errorText(e));
     } finally {

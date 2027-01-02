@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/util.dart';
-import '../ai/ai_repository.dart';
 import '../ai/ticket_ai.dart';
 import '../../core/widgets.dart';
 import '../clients/client_repository.dart';
@@ -13,6 +12,7 @@ import '../files/ticket_files.dart';
 import '../timer/log_reply_sheet.dart';
 import '../timer/timer_state.dart';
 import 'reply_model.dart';
+import 'ticket_history.dart';
 import 'ticket_html.dart';
 import 'ticket_model.dart';
 import 'ticket_repository.dart';
@@ -60,6 +60,7 @@ class TicketDetailScreen extends ConsumerWidget {
                 ref.invalidate(ticketProvider(id));
                 ref.invalidate(ticketRepliesProvider(id));
                 ref.invalidate(ticketAttachmentsProvider(id));
+                ref.invalidate(ticketPageProvider(id));
               },
             ),
         ],
@@ -82,7 +83,7 @@ class TicketDetailScreen extends ConsumerWidget {
               ref.invalidate(ticketProvider(id));
               ref.invalidate(ticketRepliesProvider(id));
               ref.invalidate(ticketAttachmentsProvider(id));
-              ref.invalidate(ticketAiProvider(id));
+              ref.invalidate(ticketPageProvider(id));
               ref.invalidate(clientBannersProvider(ticket.clientId ?? 0));
               ref.invalidate(globalBannersProvider);
             },
@@ -110,7 +111,11 @@ class TicketDetailScreen extends ConsumerWidget {
                 Text('Replies',
                     style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
-                ..._replies(ref.watch(ticketRepliesProvider(id))),
+                ..._replies(
+                  ref.watch(ticketRepliesProvider(id)),
+                  ref.watch(ticketHistoryProvider(id)).value ??
+                      const TicketHistory(),
+                ),
                 const SizedBox(height: 80),
               ],
             ),
@@ -500,6 +505,7 @@ class _Actions extends ConsumerWidget {
               ),
             );
             ref.invalidate(ticketRepliesProvider(ticket.id));
+            ref.invalidate(ticketPageProvider(ticket.id));
           },
           icon: const Icon(Icons.reply),
           label: const Text('Reply'),
@@ -533,6 +539,7 @@ class _Actions extends ConsumerWidget {
                 );
                 if (ok) {
                   ref.invalidate(ticketProvider(ticket.id));
+                  ref.invalidate(ticketPageProvider(ticket.id));
                   ref.invalidate(ticketsProvider);
                 }
               }
@@ -548,7 +555,11 @@ class _Actions extends ConsumerWidget {
 
 /// Separate list items, so replies off screen aren't built. An email in a reply
 /// needs its own web view.
-List<Widget> _replies(AsyncValue<List<TicketReply>> replies) => replies.when(
+List<Widget> _replies(
+  AsyncValue<List<TicketReply>> replies,
+  TicketHistory history,
+) =>
+    replies.when(
       loading: () => const [
         Padding(
           padding: EdgeInsets.all(24),
@@ -572,11 +583,15 @@ List<Widget> _replies(AsyncValue<List<TicketReply>> replies) => replies.when(
               child: Center(child: Text('No replies yet')),
             ),
           ),
-        for (final r in list)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _ReplyCard(reply: r),
-          ),
+        for (final item in ticketThread(list, history))
+          if (item is TicketReply)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _ReplyCard(reply: item),
+            )
+          else if (item is List<TicketChange>)
+            // By its oldest, so one opened up stays open as more are added.
+            TicketChanges(item, key: ValueKey(item.last.at)),
       ],
     );
 
